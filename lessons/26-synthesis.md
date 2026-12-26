@@ -358,10 +358,11 @@ all of them inside `why_not`, growing a failing subset. Every run is a
 full bottom-up evaluation, which is why ProSynth hands this step to
 an engine built for speed (Soufflé).
 
-**No negation.** The why-not argument is monotonicity, and `not` is
+**No negation, no aggregates.** The why-not argument is monotonicity, and `not` is
 exactly what breaks it: with negation, switching a rule on can remove
-an answer. `--candidates` refuses a file with `not` in it instead of
-learning from an unsound constraint.
+an answer. An aggregate breaks it too: one more fact turns a count of 1
+into a count of 2, and `t(1)` is gone. `--candidates` refuses a file
+with either in it instead of learning from an unsound constraint.
 
 ## Where the candidates come from
 

@@ -19,8 +19,10 @@ The package is built in three tiers:
   well-founded models (semantics.py), semiring weights (semiring.py),
   maintenance under updates (incremental.py), defeasible logic
   (defeasible.py), Prolog with function symbols (prolog.py), concept
-  subsumption (subsumption.py), query containment (containment.py) and
-  existential rules (chase.py).
+  subsumption (subsumption.py), query containment (containment.py),
+  existential rules (chase.py), learning rules from examples (foil.py,
+  synthesis.py), and finding the rule at fault and testing the tests
+  (diagnose.py, mutation.py).
 
 Every engine and extension imports from here; nothing here imports
 them.
@@ -68,6 +70,7 @@ file and of the evaluator in datalog.py.
 
 from __future__ import annotations
 
+import argparse
 import difflib
 import functools
 import math
@@ -566,6 +569,18 @@ def refuse_extras(clauses, module):
                                % (module, c))
 
 
+def refuse_retractions(clauses):
+    """Refuse `fact~.` where a program is expected.  A module that
+    ignored the flag would assert the very fact it takes back."""
+    for c in clauses:
+        if c.retract:
+            raise SafetyError(
+                "retraction (%s) is an update, not a statement — a "
+                "static program simply wouldn't assert the fact.  "
+                "Apply it to a live materialisation via incremental.py."
+                % c)
+
+
 # ---------------------------------------------------------------------------
 # Stratification
 # ---------------------------------------------------------------------------
@@ -764,6 +779,11 @@ def python_facts(facts):
                 or pred == "not":
             raise DatalogError("%r cannot name a predicate: a predicate is "
                                "a lowercase identifier" % (pred,))
+        if isinstance(rows, (str, bytes)):
+            # iterating it would assert one fact per character
+            raise DatalogError("facts for %s must be a collection of rows, "
+                               "not the single value %r: write [%r]"
+                               % (pred, rows, rows))
         for row in rows:
             if not isinstance(row, (tuple, list)):
                 row = (row,)
@@ -1036,6 +1056,21 @@ def read_program(path):
     except UnicodeDecodeError:
         raise DatalogError("cannot read %s: not text (a binary file?)"
                            % path)
+
+
+def _at_least(least):
+    def convert(text):
+        n = int(text)
+        if n < least:
+            raise argparse.ArgumentTypeError("must be at least %d, not %d"
+                                             % (least, n))
+        return n
+    convert.__name__ = "int"       # argparse: "invalid int value: 'x'"
+    return convert
+
+
+# argparse types for the numeric flags
+positive_int, non_negative_int = _at_least(1), _at_least(0)
 
 
 def cli(main):

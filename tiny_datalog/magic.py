@@ -42,7 +42,7 @@ from collections import defaultdict
 
 from tiny_datalog.core import (
     Atom, Const, Literal, Rule, Var, aggregate_of, check_query_atom,
-    is_comparison, match_answers, validate)
+    is_comparison, match_answers, refuse_retractions, validate)
 from tiny_datalog.datalog import Engine, Program
 
 
@@ -59,6 +59,9 @@ def magic_transform(clauses, query):
     with variables).  Returns (transformed_clauses, answer_pred): evaluate
     the transformed program and read the query's answers from answer_pred.
     """
+    # the specialised rules are built afresh, without the flag, so a
+    # retraction let through here would come out as a fact
+    refuse_retractions(clauses)
     check_query_atom(query, validate(clauses))
     idb = {c.head.pred for c in clauses if c.body}
     # Aggregate-headed predicates are never specialised: an aggregate

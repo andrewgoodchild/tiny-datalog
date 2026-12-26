@@ -31,23 +31,24 @@ from tiny_datalog.datalog import (
     # errors
     DatalogError, ParseError, SafetyError, StratificationError,
     # front end
-    parse, validate, stratify, parse_goal, check_query_atom,
+    parse, validate, stratify, parse_goal, check_query_atom, lint,
     # evaluation
-    Program, Engine, run_program,
+    Program, Engine, run_program, assume, violations,
     # answers and justification
-    match_answers, explain, whynot,
+    match_answers, explain, whynot, proof, Step, Premise,
     # formatting
     format_atom, format_fact,
 )
 
-__version__ = "0.8.0"
+__version__ = "0.8.1"
 
 __all__ = [
     "Var", "Const", "Struct", "Atom", "Literal", "Rule",
     "DatalogError", "ParseError", "SafetyError", "StratificationError",
     "parse", "validate", "stratify", "parse_goal", "check_query_atom",
-    "Program", "Engine", "run_program",
-    "match_answers", "explain", "whynot",
+    "lint",
+    "Program", "Engine", "run_program", "assume", "violations",
+    "match_answers", "explain", "whynot", "proof", "Step", "Premise",
     "format_atom", "format_fact",
     "__version__",
 ]

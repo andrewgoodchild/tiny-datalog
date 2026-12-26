@@ -73,8 +73,8 @@ from dataclasses import dataclass
 
 from tiny_datalog.core import (
     _format_value, aggregate_of, Atom, cli, Const, DatalogError, Literal,
-    match, parse, parse_query_atom, read_program, refuse_extras, Rule, Var,
-    validate)
+    match, non_negative_int, parse, parse_query_atom, read_program, refuse_extras,
+    Rule, Var, validate)
 from tiny_datalog.datalog import Engine, Program
 
 
@@ -352,7 +352,7 @@ def main(argv=None):
                     help="print input relations too")
     ap.add_argument("--variant", choices=("restricted", "oblivious"),
                     default="restricted")
-    ap.add_argument("--max-nulls", type=int, default=1000, metavar="N",
+    ap.add_argument("--max-nulls", type=non_negative_int, default=1000, metavar="N",
                     help="give up after inventing N nulls (default 1000)")
     args = ap.parse_args(argv)
 

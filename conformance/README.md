@@ -1,6 +1,6 @@
 # External conformance
 
-`tests.py` checks this engine against answers its author worked out.
+`tests/` checks this engine against answers its author worked out.
 This directory checks it against answers *other engines* produced:
 [datalog-conformance](https://pypi.org/project/datalog-conformance/),
 a corpus of programs harvested from Soufflé, Nemo and Crepe with the

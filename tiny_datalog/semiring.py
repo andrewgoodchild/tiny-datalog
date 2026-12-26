@@ -43,7 +43,7 @@ import sys
 
 from tiny_datalog.core import (
     cli, Const, DatalogError, format_atom, match, parse, parse_query_atom,
-    read_program, sort_key, validate, aggregate_of, body_order, holds,
+    positive_int, read_program, sort_key, validate, aggregate_of, body_order, holds,
     is_comparison)
 from tiny_datalog.datalog import Program
 
@@ -332,13 +332,6 @@ def run_semiring(text, semiring, max_rounds=200):
 # CLI
 # ---------------------------------------------------------------------------
 
-def _positive_int(text):
-    n = int(text)
-    if n < 1:
-        raise argparse.ArgumentTypeError("must be at least 1, not %d" % n)
-    return n
-
-
 @cli
 def main(argv=None):
     ap = argparse.ArgumentParser(
@@ -350,7 +343,7 @@ def main(argv=None):
                     help="semiring to evaluate over (default: minplus)")
     ap.add_argument("-q", "--query", action="append", default=[],
                     metavar="ATOM", help="query atom (repeatable)")
-    ap.add_argument("--max-rounds", type=_positive_int, default=200,
+    ap.add_argument("--max-rounds", type=positive_int, default=200,
                     help="Kleene round budget before giving up (default 200)")
     args = ap.parse_args(argv)
 

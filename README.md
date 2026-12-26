@@ -94,7 +94,7 @@ Nothing to install:
 
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog && cd tiny-datalog
-python3 tests.py        # 487 tests, ~30s
+python3 tests.py        # 510 tests, ~30s; -j 4 runs 4 at a time
 ```
 
 ## Why the language choice decides what you can ask later
@@ -342,6 +342,19 @@ for answer in engine.query("exposed(S, C)"):
 print("\n".join(explain(engine, "exposed", ("pkg0", "cve_2026_0001"))))
 ```
 
+`explain` gives text; `proof` gives the same derivation as data, one
+`Step` per fact with its rule, substitution and premises, and
+`as_dict()` turns a step into plain JSON types:
+
+```python
+import json
+from tiny_datalog import proof
+
+steps = proof(engine, "exposed", ("pkg0", "cve_2026_0001"))
+steps[0].substitution     # {'C': 'cve_2026_0001', 'L': 'pkg21', 'S': 'pkg0'}
+json.dumps([step.as_dict() for step in steps])
+```
+
 Facts can come straight from Python data (a CSV file, a database
 query) instead of program text. Each row is checked as if it had been
 parsed:
@@ -450,7 +463,7 @@ benchmarks/     scaled input generators (chain/tree/clique/grid, an EL
                 ontology, and the N-queens puzzle), and mutate.py,
                 which breaks the code one line at a time to measure
                 how much of it the tests would notice (91% at 0.7.0)
-tests.py        487 tests: every shipped program and exercise answer is
+tests/          510 tests, run by tests.py: every shipped program and exercise answer is
                 executed, every program is held to the expectations
                 file beside it (programs/*.expect, lesson 27) and
                 mutation-tested, a conformance suite runs every query through
@@ -479,17 +492,17 @@ Measured in lines, comments, docstrings and blank lines included:
 
 | Tier | Lines |
 |---|---|
-| the common core (`core.py`: the language, evaluating nothing; about 270 of these lines arrived with comparisons, constraints, value checks and the warnings) | 1,057 |
-| the base engine's evaluator (`datalog.py` up to its CLI section: the module docstring, the import list that re-exports the core, `Program`, `Engine`, aggregation folding, `run_program`) | 423 |
-| `--explain`, why-not, constraint reports, `--assume`, printing and the CLI (the rest of `datalog.py`) | 669 |
-| the other pluggable engines: magic sets (`magic.py`) and tabling (`tabling.py`, with `tablespace.py` and `lattice.py`, the incremental tabling, explanations and answer subsumption both tabled engines share), plus the `engines.py` registry (naive evaluation is a flag on the base engine; the fifth engine, SLG, is counted with the extensions) | 1,469 |
-| the thirteen extensions, and the SAT solver two of them share (`sat.py`) | 5,052 |
+| the common core (`core.py`: the language, evaluating nothing; about 270 of these lines arrived with comparisons, constraints, value checks and the warnings) | 1,092 |
+| the base engine's evaluator (`datalog.py` up to its CLI section: the module docstring, the import list that re-exports the core, `Program`, `Engine`, aggregation folding, `run_program`) | 418 |
+| `--explain`, why-not, constraint reports, `--assume`, printing and the CLI (the rest of `datalog.py`) | 754 |
+| the other pluggable engines: magic sets (`magic.py`) and tabling (`tabling.py`, with `tablespace.py` and `lattice.py`, the incremental tabling, explanations and answer subsumption both tabled engines share), plus the `engines.py` registry (naive evaluation is a flag on the base engine; the fifth engine, SLG, is counted with the extensions) | 1,458 |
+| the thirteen extensions, and the SAT solver two of them share (`sat.py`) | 5,141 |
 
 So the smallest complete Datalog system here — parse, check, stratify,
 evaluate semi-naively — is the core plus the evaluator, about 1,500
-lines. All of it is 8.7k lines of toolkit (every module but the
+lines. All of it is 8.9k lines of toolkit (every module but the
 re-export list in `__init__.py`), roughly a quarter of it commentary,
-and 6.2k of tests.
+and 6.7k of tests.
 
 "Tiny" is a claim about that core and evaluator, and about each module
 built on them singly: none of the nineteen (`magic.py`, `tabling.py`,

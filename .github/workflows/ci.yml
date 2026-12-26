@@ -12,14 +12,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
       - run: python tests.py
-      - run: python tests.py LessonOutputTests
+      # the slow tests the run above skips, in both classes that have them
+      - run: python tests.py -j 4 LessonOutputTests ProgramExpectationTests
         env:
           TINY_DATALOG_LESSONS: "1"
 
@@ -62,9 +63,20 @@ jobs:
           print("wheel ships exactly:", *sorted(tops))
           EOF
 
-      - name: console script runs
+      - name: every console script runs
         working-directory: /tmp
-        run: tiny-datalog --help > /dev/null && echo "console script ok"
+        run: |
+          python - <<'EOF'
+          import subprocess
+          from importlib.metadata import distribution
+          names = [e.name for e in distribution("tiny-datalog").entry_points
+                   if e.group == "console_scripts"]
+          assert len(names) == 14, names
+          for name in names:
+              subprocess.run([name, "--help"], check=True,
+                             stdout=subprocess.DEVNULL)
+          print("console scripts ok:", *names)
+          EOF
 
   # Answers checked against engines this repo did not write: the
   # datalog-conformance corpus (Souffle, Nemo, Crepe), through all five

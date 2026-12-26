@@ -55,7 +55,7 @@ undefined atoms and equals the stratified one; slg.py's own CLI runs
 the rest.
 
 Because the answers must agree, the registry doubles as a test oracle:
-tests.py (ConformanceTests, DifferentialFuzzTests) and
+tests/test_differential.py and
 conformance/run.py run every program through every engine that handles
 it and demand the semi-naive answer from each.  `datalog.py --engine
 NAME -q ATOM` picks one from the command line.

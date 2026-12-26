@@ -197,12 +197,20 @@ class Theory:
         ground, seen = [], set()
         for label, kind, head, body in self.rules:
             needed = _variables(body)
-            # match every subset of the body that binds all variables
+            # match every smallest subset of the body that binds all
+            # variables: a larger one finds only instances it found
+            minimal = []
             for n in range(len(body) + 1):
-                for part in combinations(body, n):
-                    if _variables(part) != needed:
+                parts = [part for part in combinations(range(len(body)), n)
+                         if not any(m <= set(part) for m in minimal)]
+                if not parts:
+                    break                 # so is everything larger
+                for part in parts:
+                    if _variables([body[i] for i in part]) != needed:
                         continue
-                    sub = Rule(head, tuple(Literal(b, False) for b in part))
+                    minimal.append(set(part))
+                    sub = Rule(head, tuple(Literal(body[i], False)
+                                           for i in part))
                     for subst in engine.substitutions(sub):
                         g = (label, kind,
                              (head.pred, engine.instantiate(head, subst)),

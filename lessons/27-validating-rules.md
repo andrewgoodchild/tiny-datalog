@@ -511,7 +511,7 @@ artefact you can read is one you can refuse.
 Every program in `programs/` that the engine will run has an
 expectations file beside it: `programs/tweety.dl` has
 `programs/tweety.expect`, and so on for thirty more. A test in
-`tests.py` holds three things. Each program derives what its file
+`tests/` holds three things. Each program derives what its file
 says. Each buggy draft (`access-draft.dl`, `lending-draft2.dl`,
 `lending-typo.dl`) is caught by the file for the finished version.
 And no mutant that changes an answer survives, with one exception

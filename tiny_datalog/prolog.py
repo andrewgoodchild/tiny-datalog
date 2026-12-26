@@ -40,8 +40,9 @@ import sys
 from collections import defaultdict
 
 from tiny_datalog.core import (
-    Atom, cli, Const, DatalogError, Literal, parse, parse_goal, read_program,
-    Rule, Struct, Var, refuse_extras)
+    Atom, cli, Const, DatalogError, Literal, non_negative_int, parse,
+    parse_goal, positive_int, read_program, Rule, Struct, Var, refuse_extras,
+    refuse_retractions)
 
 
 # ---------------------------------------------------------------------------
@@ -132,6 +133,7 @@ class PrologEngine:
         # Prolog's own `<` evaluates arithmetic and `=` unifies; neither
         # is this course's check-only comparison, so refuse both forms
         refuse_extras(clauses, "prolog.py")
+        refuse_retractions(clauses)
         self.clauses = list(clauses)
         # index clauses by (pred, arity) so each resolution step only
         # scans candidates that could possibly unify; source order is
@@ -265,13 +267,6 @@ def load(text):
 # CLI
 # ---------------------------------------------------------------------------
 
-def _positive_int(text):
-    n = int(text)
-    if n < 1:
-        raise argparse.ArgumentTypeError("must be at least 1, not %d" % n)
-    return n
-
-
 @cli
 def main(argv=None):
     ap = argparse.ArgumentParser(
@@ -280,11 +275,11 @@ def main(argv=None):
     ap.add_argument("file", help="Horn-clause program (.pl)")
     ap.add_argument("-q", "--query", action="append", default=[],
                     metavar="GOAL", help="goal to prove (repeatable)")
-    ap.add_argument("--depth", type=int, default=100,
+    ap.add_argument("--depth", type=non_negative_int, default=100,
                     help="resolution depth bound (default 100)")
-    ap.add_argument("--max-solutions", type=_positive_int, default=10,
+    ap.add_argument("--max-solutions", type=positive_int, default=10,
                     help="stop after this many answers (default 10)")
-    ap.add_argument("--max-steps", type=_positive_int, default=100_000,
+    ap.add_argument("--max-steps", type=positive_int, default=100_000,
                     help="resolution-step budget; the depth bound alone "
                          "can still allow exponentially many branches "
                          "(default 100000)")

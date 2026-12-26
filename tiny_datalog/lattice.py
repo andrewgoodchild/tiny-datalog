@@ -105,8 +105,10 @@ def _check_monotone(rule, func, found, rules):
                      u.atom.pred not in SMALL or
                      (u.atom.args.index(v) == SMALL[u.atom.pred])
                      != (func == "min"))]
-        if isinstance(v, Const) or v in rule.head.args or wrong and not (
-                len(wrong) == 1 and _paired(rule, wrong[0], rules)):
+        # `m(X, X)` tests the value against its own group
+        if isinstance(v, Const) or v in rule.head.args or \
+                lit.atom.args.count(v) > 1 or wrong and not (
+                    len(wrong) == 1 and _paired(rule, wrong[0], rules)):
             raise DatalogError(
                 "recursion through %s needs each rule to be monotone: a "
                 "%s value from %s must never cost the head an answer, so "

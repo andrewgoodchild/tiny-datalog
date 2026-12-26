@@ -19,9 +19,10 @@ from collections import Counter, defaultdict
 from itertools import count
 
 from tiny_datalog.core import (
-    _tarjan, Atom, Const, DatalogError, _format_value, aggregate_of,
-    format_atom, is_comparison, match, parse, parse_goal, sort_key,
-    validate)
+    _tarjan, Atom, Const, DatalogError, aggregate_of, is_comparison, match,
+    parse, parse_goal, sort_key, validate, Var)
+from tiny_datalog.datalog import (
+    Premise, Step, named, render_proof, walk_proof)
 from tiny_datalog.lattice import free_value, improve
 
 UNCONDITIONAL = frozenset()   # the empty condition: the answer is true
@@ -245,16 +246,22 @@ class TableSpace:
         read off the records the engine kept as it derived them, where
         datalog.py's --explain searches a materialisation for one.  An
         undefined answer (slg.py) shows a derivation under one of its
-        conditions.  Returns the lines."""
+        conditions.  Returns the lines; proof() is the same as data."""
+        return [line for steps in self.proof(atom)
+                for line in render_proof(steps, "no such answer")]
+
+    def proof(self, atom):
+        """explain() as data: for each answer, its proof, a list of
+        datalog.Step as datalog.proof returns one."""
         self.query(atom)
         proofs = self._proofs()
-        lines = []
-        for found in sorted((a for a, (status, _r) in proofs.items()
-                             if a[0] == atom.pred and status != "bettered"
-                             and match(atom.args, a[1], {}) is not None),
-                            key=lambda a: sort_key(a[1])):
-            lines += self._tree(found, proofs)
-        return lines
+        return [walk_proof(found, lambda f: self._proof_step(f, proofs))
+                for found in sorted((a for a, (status, _r) in proofs.items()
+                                     if a[0] == atom.pred
+                                     and status != "bettered"
+                                     and match(atom.args, a[1], {})
+                                     is not None),
+                                    key=lambda a: sort_key(a[1]))]
 
     def _proofs(self):
         """{(pred, answer): (status, derivations)} over the live tables:
@@ -291,84 +298,59 @@ class TableSpace:
                 for a, (_r, status, mine) in found.items()}
 
     @staticmethod
-    def _premise(derivations, before):
-        """The derivation a premise is read with, for one stamped
-        `before` that cites it: the oldest, which is older than that
-        (each premise was an answer when cited; a rebuilt table's are
-        stamped anew, and so is anything put back above it)."""
+    def _premise(derivations):
+        """The derivation a premise is read with: the oldest, which is
+        older than any that cites it (each premise was an answer when
+        cited; a rebuilt table's are stamped anew, and so is anything
+        put back above it)."""
         return derivations[0]
 
-    def _tree(self, top, proofs):
-        """One answer's derivation tree, as datalog.explain draws one:
-        depth first, with an explicit stack, each premise indented under
-        what it proves."""
-        lines, shown = [], set()
-        stack = [(0, top, float("inf"))]
-        while stack:
-            indent, item, before = stack.pop()
-            pad = "  " * indent
-            if isinstance(item, str):
-                lines.append(pad + item)
-                continue
-            label = format_atom(*item)
-            if item not in proofs:
-                lines.append(pad + label + "   (not in any table)")
-                continue
-            status, derivations = proofs[item]
-            tick, clause, subst = self._premise(derivations, before)
-            if not clause[1]:
-                lines.append(pad + label + "   (base fact)")
-                continue
-            if item in shown:
-                lines.append(pad + label + "   (derivation shown above)")
-                continue
-            shown.add(item)
-            note = {"true": "", "undefined": "   undefined"}.get(status)
-            if note is None:              # a lattice's: name what beat it
-                i = self.lattice[item[0]][0]
-                note = "   (since bettered: %s)" % ", ".join(
-                    format_atom(*a) for a, (st, _r) in proofs.items()
-                    if a[0] == item[0] and st == "true" and
-                    a[1][:i] + a[1][i + 1:] == item[1][:i] + item[1][i + 1:])
-            aux = clause[1][0].atom
-            if aux.pred in self.sources:  # an aggregate, folded
-                rule = self.sources[aux.pred]
-                lines.append("%s%s   [via %s]%s" % (pad, label, rule, note))
-                lines.append(pad + "  = " + self._group(rule, aux, item[1],
-                                                         proofs))
-                continue
-            rule = self.shown[clause]
-            lines.append("%s%s   [via %s]%s" % (pad, label, rule, note))
-            children = []
-            for lit in rule.body:
-                tup = tuple(a.value if isinstance(a, Const) else subst[a.name]
-                            for a in lit.atom.args)
-                if is_comparison(lit):
-                    children.append("  %s   (comparison)" % Atom(
-                        lit.atom.pred, tuple(Const(v) for v in tup)))
-                elif lit.negated:
-                    undefined = proofs.get((lit.atom.pred, tup),
-                                           ("",))[0] == "undefined"
-                    children.append("  not %s   (%s)" % (
-                        format_atom(lit.atom.pred, tup),
-                        "undefined" if undefined else "no such answer"))
-                else:
-                    children.append((lit.atom.pred, tup))
-            stack.extend((indent + (not isinstance(c, str)), c, tick)
-                         for c in reversed(children))
-        return lines
+    def _proof_step(self, fact, proofs):
+        """One answer's Step, from the record of its derivation."""
+        if fact not in proofs:
+            return Step(*fact, status="unrecorded")
+        status, derivations = proofs[fact]
+        _tick, clause, subst = self._premise(derivations)
+        if not clause[1]:
+            return Step(*fact)
+        better = ()
+        if status == "bettered":          # a lattice's: name what beat it
+            pred, tup = fact
+            i = self.lattice[pred][0]
+            better = tuple(
+                a for a, (st, _r) in proofs.items()
+                if a[0] == pred and st == "true" and
+                a[1][:i] + a[1][i + 1:] == tup[:i] + tup[i + 1:])
+        aux = clause[1][0].atom
+        if aux.pred in self.sources:      # an aggregate, folded
+            rule = self.sources[aux.pred]
+            return Step(*fact, rule, status=status, bettered_by=better,
+                        values=self._group(rule, aux, fact[1], proofs))
+        rule, premises, used = self.shown[clause], [], {}
+        for lit in rule.body:
+            used.update((a.name, subst[a.name]) for a in lit.atom.args
+                        if isinstance(a, Var))
+            tup = tuple(a.value if isinstance(a, Const) else subst[a.name]
+                        for a in lit.atom.args)
+            undecided = lit.negated and proofs.get(
+                (lit.atom.pred, tup), ("",))[0] == "undefined"
+            premises.append(Premise(
+                "comparison" if is_comparison(lit) else
+                "undefined" if undecided else
+                "absent" if lit.negated else "fact", lit.atom.pred, tup))
+        return Step(*fact, rule, named(used), tuple(premises), None,
+                    status, better)
 
-    def _group(self, rule, aux, tup, proofs):
+    @staticmethod
+    def _group(rule, aux, tup, proofs):
         """The values an aggregate folded, read off its body's table."""
-        idx, func, var = aggregate_of(rule.head)
+        idx, _func, var = aggregate_of(rule.head)
         k, at = len(rule.head.args) - 1, aux.args.index(var)
         group = tup[:idx] + tup[idx + 1:]
-        values = sorted((t[at] for (p, t), (status, _r) in proofs.items()
-                         if p == aux.pred and status == "true"
-                         and t[:k] == group), key=lambda v: sort_key((v,)))
-        return "%s over %d body solution%s of %s: [%s]" % (
-            func, len(values), _s(len(values)), var,
-            ", ".join(map(_format_value, values)))
+        return tuple(sorted((
+            t[at] for (p, t), (status, _r) in proofs.items()
+            if p == aux.pred and status == "true" and t[:k] == group),
+            key=lambda v: sort_key((v,))))
 
 
 def add_steps(ap):

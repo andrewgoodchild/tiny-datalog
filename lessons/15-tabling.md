@@ -111,7 +111,7 @@ The tables show demand at work. `not abnormal(X)` was asked about
 Tweety and Opus only, so `abnormal` got one table per bird, each
 completed before it was read. `abnormal(tweety)` is complete and
 empty, and that is what lets Tweety fly. pyDatalog makes the same
-simplification, and the differential fuzzer in `tests.py` holds this
+simplification, and the differential fuzzer in `tests/` holds this
 module to the bottom-up engine's answers on random programs with
 negation.
 
@@ -483,8 +483,9 @@ error: recursion through min needs each rule to be monotone: a smaller value fro
 
 The check is conservative. The value read may appear only in the
 head's `min` or on the side of a comparison that improving it keeps
-true. It may not be joined on or negated, and it may not appear among
-the head's other arguments. There is one exception, for a pair of
+true. It may not be joined on or negated, not even against its own
+group (`arrive(T, T)`), and it may not appear among the head's other
+arguments. There is one exception, for a pair of
 rules, below. A few more conditions keep the semantics simple:
 
 - Predicates may recurse through each other, but every predicate in
@@ -707,8 +708,8 @@ for each premise. A tabled engine already knows the answer, because it
 derived each answer once, from a particular clause with a particular
 substitution. `tablespace.py` keeps that record: when an answer first
 enters a table, `_record` notes the clause, the substitution, and a
-stamp. `-e` (or `explain()` from Python) prints the tree those records
-make, without searching:
+stamp. `-e` (or `explain()` from Python; `proof()` returns the same
+as data) prints the tree those records make, without searching:
 
 ```
 $ python3 tabling.py programs/earliest.dl -e 'arrive(paris, T)'
@@ -876,7 +877,7 @@ called and add no steps.)
 
 That closes the evaluation arc: five strategies, one semantics, and
 every pair of them checkable against each other by the conformance
-suite in `tests.py`. The remaining lessons step outside evaluation —
+suite in `tests/`. The remaining lessons step outside evaluation —
 [16](16-containment.md) asks what a query means on *every* database,
 [17](17-writing-rules.md) is about authoring rules rather than
 running them, and [19](19-neighbours.md) compares the neighbours and

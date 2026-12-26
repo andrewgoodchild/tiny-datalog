@@ -11,6 +11,6 @@ you hit an instructive wall before the answer names it.
   `NN-answers.dl` (or a `.dfl` theory, a `.py` script, or for lessons
   25–27 an examples or candidates file) — run the commands shown in
   each file.
-- **Everything here is verified**: `ExerciseTests` in `tests.py`
+- **Everything here is verified**: `ExerciseTests` in `tests/`
   executes every runnable answer and checks the claimed results, so the
   answers cannot rot.
