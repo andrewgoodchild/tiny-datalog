@@ -121,12 +121,12 @@ with the same head mean "or".
 ## Python
 
 ```python
-from tiny_datalog import run_program, explain, parse
-from tiny_datalog.core import lint
+from tiny_datalog import run_program, explain, lint, parse, proof
 
 engine = run_program(rules_text, facts={"said": rows})   # rows: tuples of str/int/float
 engine.query("current(user, R, O)")      # [{'R': ..., 'O': ...}, ...]
 engine.violations()                      # [(constraint, [substitution, ...]), ...]
 explain(engine, "current", ("user", "manager", "dana"))   # list of lines
+proof(engine, "current", ("user", "manager", "dana"))     # the same as data: [Step, ...]
 lint(parse(rules_text))                  # the CLI's warnings
 ```

@@ -64,6 +64,7 @@ import math
 import sys
 import time
 from collections import defaultdict
+from dataclasses import dataclass, field
 
 # The language — AST, errors, parser, validation, stratification,
 # matching, formatting, query helpers, CLI plumbing — comes from core.py.
@@ -82,7 +83,7 @@ from tiny_datalog.core import (  # noqa: F401 -- re-exported
     AGGREGATES, aggregate_of, _aggregate_of, validate,
     stratify, _tarjan, _find_cycle, _format_cycle, lint, _contradiction,
     # comparisons
-    body_order, compare, holds, refuse_extras,
+    body_order, compare, holds, refuse_extras, refuse_retractions,
     # matching
     match, _match, _MISSING, _EMPTY,
     # facts from Python data
@@ -92,7 +93,7 @@ from tiny_datalog.core import (  # noqa: F401 -- re-exported
     # queries
     check_query_atom, parse_query_atom, _parse_query_atom, match_answers,
     # command-line plumbing
-    read_program, cli,
+    read_program, cli, _at_least, positive_int, non_negative_int,
 )
 
 
@@ -102,13 +103,7 @@ from tiny_datalog.core import (  # noqa: F401 -- re-exported
 
 class Program:
     def __init__(self, clauses):
-        for c in clauses:
-            if c.retract:
-                raise SafetyError(
-                    "retraction (%s) is an update, not a statement — a "
-                    "static program simply wouldn't assert the fact.  "
-                    "Apply it to a live materialisation via incremental.py."
-                    % c)
+        refuse_retractions(clauses)
         self.arity = validate(clauses, constraints=True)
         clauses, self.constraints = split_constraints(clauses)
         self.facts = [r for r in clauses if not r.body]
@@ -604,11 +599,64 @@ def _print_answers(atom, tuples, suffix=""):
 # positive premises all precede the fact always succeeds and can never
 # justify a fact by itself.
 
+@dataclass(frozen=True)
+class Premise:
+    """One body literal of a Step's rule, ground.  `kind` is "fact" (it
+    holds, by a step of its own), "absent" (it was negated, and does
+    not hold), "undefined" (negated and undecided: slg.py) or
+    "comparison"."""
+    kind: str
+    pred: str
+    args: tuple
+
+    def __str__(self):
+        if self.kind == "comparison":
+            return str(Atom(self.pred, tuple(map(Const, self.args))))
+        return ("" if self.kind == "fact" else "not ") + format_atom(
+            self.pred, self.args)
+
+
+@dataclass(frozen=True)
+class Step:
+    """One fact of a proof and what it rests on.  `rule` is None for a
+    base fact.  An aggregate has no premises; `values` lists what it
+    folded.  `status` is "true" from the bottom-up engine; the tabled
+    ones also say "undefined", "bettered" (a lattice value, replaced by
+    those in `bettered_by`) or "unrecorded" (tablespace.py)."""
+    pred: str
+    args: tuple
+    rule: Rule = None
+    substitution: dict = field(default_factory=dict)
+    premises: tuple = ()
+    values: tuple = None
+    status: str = "true"
+    bettered_by: tuple = ()
+
+    def as_dict(self):
+        """The step in JSON's types: json.dumps([s.as_dict() for s in
+        proof(...)])."""
+        return {
+            "fact": format_atom(self.pred, self.args),
+            "pred": self.pred, "args": list(self.args),
+            "rule": self.rule and str(self.rule),
+            "substitution": dict(self.substitution),
+            "premises": [{"kind": p.kind, "text": str(p), "pred": p.pred,
+                          "args": list(p.args)} for p in self.premises],
+            "values": None if self.values is None else list(self.values),
+            "status": self.status,
+            "bettered_by": [format_atom(*f) for f in self.bettered_by]}
+
+
+def named(subst):
+    """A substitution without the variables `_` stood for."""
+    return {k: v for k, v in sorted(subst.items()) if not k.startswith("_#")}
+
+
 def _derivation_of(engine, pred, tup, index=None):
-    """A (rule, premises) justification for a derived fact, where every
-    positive premise strictly precedes it in derivation order; None for
-    base facts.  premises is a list of (literal, ground_tuple).  `index`
-    is a lookup cache shared across one explanation (see _earlier_solution)."""
+    """The Step justifying a derived fact, where every positive premise
+    strictly precedes it in derivation order; None for base facts.
+    `index` is a lookup cache shared across one explanation (see
+    _earlier_solution)."""
     stamp = engine.first_seen.get((pred, tup), 0)
     if stamp == 0:
         return None     # stated in the program, whatever rules also say
@@ -617,17 +665,20 @@ def _derivation_of(engine, pred, tup, index=None):
         if rule.head.pred != pred:
             continue
         if aggregate_of(rule.head):
-            group = _aggregate_group(engine, rule, tup, index)
-            if group is not None:
-                return rule, group
+            values = _aggregate_group(engine, rule, tup, index)
+            if values is not None:
+                return Step(pred, tup, rule, values=values)
             continue
         seed = match(rule.head.args, tup, {})
         if seed is None:
             continue
         s = _earlier_solution(engine, rule, seed, stamp, index)
         if s is not None:
-            return rule, [(lit, engine.instantiate(lit.atom, s))
-                          for lit in rule.body]
+            return Step(pred, tup, rule, named(s), tuple(
+                Premise("comparison" if is_comparison(lit) else
+                        "absent" if lit.negated else "fact",
+                        lit.atom.pred, engine.instantiate(lit.atom, s))
+                for lit in rule.body))
     return None
 
 
@@ -701,61 +752,90 @@ def _group_values(engine, rule, tup, index=None):
 
 def _aggregate_group(engine, rule, tup, index=None):
     """If this aggregate rule computes exactly `tup` — its group exists
-    *and* folds to tup's value — the contributing values, presented as a
-    pseudo-premise; otherwise None."""
-    idx, func, var = aggregate_of(rule.head)
+    *and* folds to tup's value — the contributing values, sorted;
+    otherwise None."""
+    idx, func, _var = aggregate_of(rule.head)
     values = _group_values(engine, rule, tup, index)
     if not values or _fold(func, values, rule) != tup[idx]:
         return None
-    shown = ", ".join(_format_value(v) for v in
-                      sorted(values, key=lambda x:
-                             (0, x) if isinstance(x, (int, float))
-                             else (1, str(x))))
-    return [("aggregate", "%s over %d body solution%s of %s: [%s]"
-             % (func, len(values), "" if len(values) == 1 else "s", var,
-                shown))]
+    return tuple(sorted(values, key=lambda v: sort_key((v,))))
+
+
+def proof(engine, pred, tup):
+    """Why a fact holds, as data: its Step first, then one for every
+    fact it rests on, each once, depth first.  Flat, not nested: a fact
+    used twice is one step, and a proof as deep as the data overflows
+    no stack.  Empty if the fact does not hold (ask whynot)."""
+    if tup not in engine.rels.get(pred, _EMPTY):
+        return []
+    index = {}
+    return walk_proof((pred, tup), lambda f: _derivation_of(
+        engine, *f, index) or Step(*f))
+
+
+def walk_proof(top, step_of):
+    """The steps reachable from fact `top`, by `step_of(fact)`."""
+    steps, stack = {}, [top]
+    while stack:
+        fact = stack.pop()
+        if fact not in steps:
+            steps[fact] = step_of(fact)
+            stack.extend((p.pred, p.args)
+                         for p in reversed(steps[fact].premises)
+                         if p.kind == "fact")
+    return list(steps.values())
 
 
 def explain(engine, pred, tup):
-    """Build an indented derivation tree for one fact; returns the lines.
-    Depth-first with an explicit stack rather than recursion, so a long
-    derivation chain can't hit Python's recursion limit (the same reason
-    _tarjan is iterative).  Stack entries are (indent, pred, tup) for a
-    fact still to explain, or (indent, None, text) for a finished line."""
-    lines, shown, index = [], set(), {}
-    stack = [(0, pred, tup)]
+    """Why a fact holds, as the lines of an indented derivation tree
+    (proof() is the same thing as data); for a fact that does not hold,
+    why not."""
+    steps = proof(engine, pred, tup)
+    return (render_proof(steps, "absent from its completed stratum")
+            if steps else whynot(engine, pred, tup))
+
+
+def render_proof(steps, absent):
+    """A proof as indented lines; `absent` says why a negated premise
+    holds.  Depth-first with an explicit stack rather than recursion, so
+    a long derivation chain can't hit Python's recursion limit (the same
+    reason _tarjan is iterative).  Stack entries are (indent, fact) for
+    a fact still to show, or (indent, text) for a finished line."""
+    by_fact = {(s.pred, s.args): s for s in steps}
+    lines, shown = [], set()
+    stack = [(0, (steps[0].pred, steps[0].args))]
     while stack:
-        indent, pred, tup = stack.pop()
+        indent, item = stack.pop()
         pad = "  " * indent
-        if pred is None:
-            lines.append(pad + tup)
+        if isinstance(item, str):
+            lines.append(pad + item)
             continue
-        label = format_atom(pred, tup)
-        if (pred, tup) in shown:
-            lines.append("%s%s   (derivation shown above)" % (pad, label))
+        label, step = pad + format_atom(*item), by_fact[item]
+        if step.rule is None:
+            lines.append(label + ("   (base fact)" if step.status == "true"
+                                  else "   (not in any table)"))
             continue
-        derivation = _derivation_of(engine, pred, tup, index)
-        if derivation is None:
-            lines.append("%s%s   (base fact)" % (pad, label))
+        if item in shown:
+            lines.append(label + "   (derivation shown above)")
             continue
-        shown.add((pred, tup))
-        rule, premises = derivation
-        lines.append("%s%s   [via %s]" % (pad, label, rule))
-        children = []
-        for item in premises:
-            if item[0] == "aggregate":
-                children.append((indent, None, "  = %s" % item[1]))
-            elif is_comparison(item[0]):
-                children.append((indent, None, "  %s   (comparison)"
-                                 % _ground(item[0].atom, item[1])))
-            elif item[0].negated:
-                children.append((indent, None,
-                                 "  not %s   (absent from its completed "
-                                 "stratum)" % format_atom(item[0].atom.pred,
-                                                          item[1])))
-            else:
-                children.append((indent + 1, item[0].atom.pred, item[1]))
-        stack.extend(reversed(children))   # so the first premise pops first
+        shown.add(item)
+        lines.append("%s   [via %s]%s" % (label, step.rule, {
+            "undefined": "   undefined",
+            "bettered": "   (since bettered: %s)" % ", ".join(
+                format_atom(*f) for f in step.bettered_by),
+            }.get(step.status, "")))
+        if step.values is not None:
+            _idx, func, var = aggregate_of(step.rule.head)
+            n = len(step.values)
+            lines.append("%s  = %s over %d body solution%s of %s: [%s]" % (
+                pad, func, n, "" if n == 1 else "s", var,
+                ", ".join(map(_format_value, step.values))))
+        why = {"comparison": "comparison", "absent": absent,
+               "undefined": "undefined"}
+        stack.extend(reversed([
+            (indent + 1, (p.pred, p.args)) if p.kind == "fact"
+            else (indent, "  %s   (%s)" % (p, why[p.kind]))
+            for p in step.premises]))    # so the first premise pops first
     return lines
 
 

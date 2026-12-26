@@ -60,14 +60,17 @@ from __future__ import annotations
 
 import argparse
 import itertools
+import math
 import sys
 
 from tiny_datalog.containment import minimise
 from tiny_datalog.core import (
-    Atom, cli, Const, DatalogError, format_atom, Literal, parse,
-    read_program, Rule, sort_key, validate, Var)
+    aggregate_of, Atom, cli, Const, DatalogError, format_atom, Literal,
+    non_negative_int, parse, positive_int, read_program, Rule, sort_key,
+    validate, Var)
 from tiny_datalog.diagnose import run
-from tiny_datalog.foil import arities, NAMES, read_examples, report
+from tiny_datalog.foil import (
+    arities, read_examples, report, SEARCH_LIMIT, variables)
 from tiny_datalog.sat import solve  # noqa: F401 -- the loop's other half
 from tiny_datalog.semiring import SemiringEngine, WhySemiring
 
@@ -100,19 +103,26 @@ def candidates(arity, target, max_body=2, extra=1):
     and minimal (lesson 16: a body with a redundant atom is the same
     query as a smaller body already in the list)."""
     n = arity[target]
-    head = Atom(target, tuple(Var(v) for v in NAMES[:n]))
-    spare = NAMES[n:n + extra]
-    atoms = [Atom(pred, tuple(Var(v) for v in names))
+    names = variables(n + extra)
+    head = Atom(target, tuple(map(Var, names[:n])))
+    spare = names[n:]
+    count = sum(math.perm(n + extra, k) for k in arity.values() if k)
+    if sum(math.comb(count, size)
+           for size in range(1, max_body + 1)) > SEARCH_LIMIT:
+        raise DatalogError(
+            "too many bodies to enumerate: up to %d of %d atoms over %d "
+            "variables; lower --max-body or --vars, or write the "
+            "candidates out (--candidates)" % (max_body, count, n + extra))
+    atoms = [Atom(pred, tuple(map(Var, args)))
              for pred in sorted(arity) if arity[pred]
-             for names in itertools.permutations(NAMES[:n + extra],
-                                                 arity[pred])]
+             for args in itertools.permutations(names, arity[pred])]
     atoms = [a for a in atoms if a != head]
 
     def spelling(body, order):
-        # variables as their position in NAMES, so that the spelling
+        # variables as their position in `names`, so that the spelling
         # kept is the one using the earliest spare variables
         rename = dict(zip(spare, order))
-        return sorted((a.pred, [NAMES.index(rename.get(v.name, v.name))
+        return sorted((a.pred, [names.index(rename.get(v.name, v.name))
                                 for v in a.args]) for a in body)
 
     out = []
@@ -148,9 +158,17 @@ class RuleProvenance(WhySemiring):
 
 class Synthesiser:
     """One problem: background facts, numbered candidate rules (from
-    1), and examples of one target predicate."""
+    1), and examples of one target predicate.  The candidates must be
+    monotone, for the search learns from it: a tuple missing with every
+    rule on is missing under any subset.  `not` and aggregates break
+    that (a rule more can change a count), so both are refused."""
 
     def __init__(self, facts, rules, target, pos, neg, trace=False):
+        for r in rules:
+            if aggregate_of(r.head) or any(lit.negated for lit in r.body):
+                raise DatalogError(
+                    "candidates must be positive rules without aggregates: "
+                    "a why-not constraint relies on monotonicity: %s" % r)
         self.facts, self.rules, self.target = facts, rules, target
         self.pos, self.neg, self.trace = pos, neg, trace
         self.clauses, self.runs, self.rounds = [], 0, 0
@@ -255,9 +273,9 @@ def main(argv=None):
     ap.add_argument("--candidates", metavar="FILE",
                     help="take the candidate rules from a file instead "
                          "of enumerating them")
-    ap.add_argument("--max-body", type=int, default=2, metavar="N",
+    ap.add_argument("--max-body", type=positive_int, default=2, metavar="N",
                     help="enumerate bodies of up to N atoms (default 2)")
-    ap.add_argument("--vars", type=int, default=1, metavar="N",
+    ap.add_argument("--vars", type=non_negative_int, default=1, metavar="N",
                     help="variables a body may add to the head's (default 1)")
     ap.add_argument("-t", "--trace", action="store_true",
                     help="show every round and the constraint it taught")
@@ -279,9 +297,6 @@ def main(argv=None):
     if args.candidates:
         rules = [c for c in parse(read_program(args.candidates)) if c.body]
         validate(facts + rules)
-        if any(lit.negated for r in rules for lit in r.body):
-            raise DatalogError("candidates must be positive rules: a "
-                               "why-not constraint relies on monotonicity")
         print("%d candidate rules from %s" % (len(rules), args.candidates))
     else:
         rules = candidates(arity, target, args.max_body, args.vars)

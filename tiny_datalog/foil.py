@@ -66,11 +66,17 @@ import math
 import sys
 
 from tiny_datalog.core import (
-    Atom, cli, Const, DatalogError, lint, Literal, parse, read_program,
-    Rule, Var)
+    Atom, cli, Const, DatalogError, format_atom, lint, Literal, parse,
+    positive_int, read_program, Rule, sort_key, Var)
 from tiny_datalog.diagnose import read_expectations, run
 
 NAMES = "XYZUVWABCDEFGH"
+SEARCH_LIMIT = 10_000_000     # literals (or bodies) worth enumerating
+
+
+def variables(n):
+    """The first n variable names: X, Y, Z, ..., then V1, V2, ..."""
+    return list(NAMES[:n]) + ["V%d" % i for i in range(1, n - len(NAMES) + 1)]
 
 
 # ---------------------------------------------------------------------------
@@ -103,7 +109,7 @@ def read_examples(text, engine, limit=50000):
                            % target)
     if pos & neg:
         raise DatalogError("an example is both positive and negative: %s"
-                           % Atom(target, tuple(map(Const, min(pos & neg)))))
+                           % format_atom(target, min(pos & neg, key=sort_key)))
     if neg:
         return target, pos, neg, False
     domain = sorted({v for tuples in engine.rels.values() for t in tuples
@@ -130,17 +136,24 @@ class Foil:
     against: the program's facts and whatever its own rules derive
     (background knowledge), plus the positive examples standing in for
     the target relation, which is how a recursive literal is judged
-    before the recursion exists."""
+    before the recursion exists.  Silent unless `verbose`, which prints
+    each step, or `trace`, which adds the best `trace` candidates."""
 
-    def __init__(self, engine, target, pos, neg, max_body=4, trace=None):
+    def __init__(self, engine, target, pos, neg, max_body=4, trace=None,
+                 verbose=False):
         self.engine, self.target = engine, target
         self.pos, self.neg = set(pos), set(neg)
         self.max_body, self.trace = max_body, trace
+        self.verbose = verbose or trace is not None
         self.rels = {p: set(ts) for p, ts in engine.rels.items()}
         self.rels[target] = set(pos)
         self.arity = arities(self.rels)
         n = self.arity[target]
-        self.head = Atom(target, tuple(Var(NAMES[i]) for i in range(n)))
+        self.head = Atom(target, tuple(map(Var, variables(n))))
+
+    def _say(self, text):
+        if self.verbose:
+            print(text)
 
     # -- bindings ----------------------------------------------------------
 
@@ -172,7 +185,12 @@ class Foil:
         used = set(body) | {Literal(self.head)}
         for pred in sorted(self.arity):
             k = self.arity[pred]
-            fresh = [n for n in NAMES if n not in bound][:k - 1]
+            fresh = [n for n in variables(len(bound) + k)
+                     if n not in bound][:k - 1]
+            if len(bound + fresh) ** k > SEARCH_LIMIT:
+                raise DatalogError(
+                    "%s/%d is too wide to learn with: %d**%d ways to fill "
+                    "in its arguments" % (pred, k, len(bound + fresh), k))
             for names in itertools.product(bound + fresh, repeat=k):
                 new = [n for n in dict.fromkeys(names) if n not in bound]
                 if new != fresh[:len(new)] or len(new) == k \
@@ -237,11 +255,11 @@ class Foil:
             scored.sort(key=lambda c: c[:3])
             if self.trace is not None:
                 for _k, _n, text, _l, (g, p1, n1, _kept) in scored[:self.trace]:
-                    print("     %-24s gain %6.2f   %d+ %d-"
-                          % (text, g, len(p1), len(n1)))
+                    self._say("     %-24s gain %6.2f   %d+ %d-"
+                              % (text, g, len(p1), len(n1)))
             _key, _n, text, lit, (gain, pos, neg, _kept) = scored[0]
-            print("   + %-24s gain %6.2f   %d+ %d-"
-                  % (text, gain, len(pos), len(neg)))
+            self._say("   + %-24s gain %6.2f   %d+ %d-"
+                      % (text, gain, len(pos), len(neg)))
             body.append(lit)
             bound += [a.name for a in lit.atom.args if a.name not in bound]
 
@@ -257,7 +275,7 @@ class Foil:
                 a.name in bound for l in rest if l.negated
                 for a in l.atom.args)
             if rest and safe and not self.covered(rest, self.neg):
-                print("   - %-24s no longer needed" % lit)
+                self._say("   - %-24s no longer needed" % lit)
                 body = rest
         return body
 
@@ -267,16 +285,16 @@ class Foil:
         """(rules, positive examples left uncovered)."""
         rules, remaining = [], set(self.pos)
         while remaining:
-            print("rule %d: %d positive example%s to cover"
-                  % (len(rules) + 1, len(remaining),
-                     "" if len(remaining) == 1 else "s"))
+            self._say("rule %d: %d positive example%s to cover"
+                      % (len(rules) + 1, len(remaining),
+                         "" if len(remaining) == 1 else "s"))
             body = self.learn_rule(remaining)
             if body is None:
-                print("   no literal separates what is left: giving up")
+                self._say("   no literal separates what is left: giving up")
                 break
             rule = Rule(self.head, tuple(body))
             got = self.covered(body, remaining)
-            print("   %s   covers %d" % (rule, len(got)))
+            self._say("   %s   covers %d" % (rule, len(got)))
             rules.append(rule)
             remaining -= got
         return rules, remaining
@@ -314,8 +332,12 @@ def report(clauses, rules, target, pos, neg):
     got, bad, broken = _check(clauses, rules, target, pos, neg)
     print("run for real: %d of %d positive examples derived, %d of %d "
           "negative" % (len(got), len(pos), len(bad), len(neg)))
-    before = {str(c) for c, _substs in run(clauses).violations()}
-    broken = [str(c) for c, _substs in broken if str(c) not in before]
+    # by counterexample: a constraint the program already broke can
+    # still be broken anew
+    before = [(c, s) for c, substs in run(clauses).violations()
+              for s in substs]
+    broken = [str(c) for c, substs in broken
+              if any((c, s) not in before for s in substs)]
     for constraint in broken:               # the program's own tests
         print("violates the program's constraint: %s" % constraint)
     return got == pos and not bad and not broken
@@ -329,7 +351,7 @@ def main(argv=None):
     ap.add_argument("--examples", required=True, metavar="FILE",
                     help="facts are positive examples, `:- fact.` negative; "
                          "with no negatives the world is closed")
-    ap.add_argument("--max-body", type=int, default=4, metavar="N",
+    ap.add_argument("--max-body", type=positive_int, default=4, metavar="N",
                     help="longest rule body to try (default 4)")
     ap.add_argument("-t", "--trace", action="store_true",
                     help="show the five best candidates at every step")
@@ -343,7 +365,7 @@ def main(argv=None):
           % (target, len(next(iter(pos))), len(pos), len(neg),
              " (closed world)" if closed else ""))
     foil = Foil(engine, target, pos, neg, args.max_body,
-                5 if args.trace else None)
+                5 if args.trace else None, verbose=True)
     rules, _left = foil.learn()
     return 0 if report(clauses, rules, target, pos, neg) else 3
 

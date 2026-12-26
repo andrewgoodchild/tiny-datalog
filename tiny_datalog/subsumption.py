@@ -65,8 +65,8 @@ import time
 from collections import defaultdict
 
 from tiny_datalog.core import (
-    Atom, cli, Const, DatalogError, Literal, parse, read_program, Rule,
-    Struct, Var)
+    Atom, cli, Const, DatalogError, Literal, parse, read_program,
+    refuse_retractions, Rule, Struct, Var)
 from tiny_datalog.datalog import Engine, Program
 
 _RESERVED = {"subs", "link", "concept", "isa1", "isa2", "isa_some",
@@ -100,7 +100,9 @@ class Ontology:
     @classmethod
     def from_text(cls, text):
         ont = cls()
-        for clause in parse(text):
+        clauses = parse(text)
+        refuse_retractions(clauses)
+        for clause in clauses:
             if clause.body:
                 raise DatalogError(
                     "an ontology contains only facts, not rules: %s" % clause)

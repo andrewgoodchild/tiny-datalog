@@ -48,6 +48,7 @@ import os
 import sys
 import time
 from collections import defaultdict
+from contextlib import contextmanager
 
 from tiny_datalog.core import (
     cli, DatalogError, format_fact, match, parse, read_program, sort_key,
@@ -87,6 +88,30 @@ class IncrementalEngine:
                      for c in clauses if not c.body}
 
     # -- helpers ------------------------------------------------------------
+
+    @contextmanager
+    def _atomic(self):
+        """All of an update or none of it.  A rule can fail halfway
+        through a repair (`X < 3` meeting a string), so keep a copy of
+        the state and put it back, in place, if anything is raised."""
+        stamps, arity = self.engine.first_seen, self.program.arity
+        before = ({p: set(ts) for p, ts in self.rels.items()},
+                  dict(stamps), dict(arity), set(self.base))
+        try:
+            yield
+        except BaseException:
+            for live, old in zip((self.rels, stamps, arity), before):
+                live.clear()
+                live.update(old)
+            self.base = before[3]
+            raise
+
+    def _stamp(self, facts):
+        """Date facts derived just now, after everything they rest on,
+        so that explain() works on a repaired state (Engine.first_seen)."""
+        self.engine._stamp += 1
+        for f in facts:
+            self.engine.first_seen[f] = self.engine._stamp
 
     def _facts_of(self, clauses):
         """Validate incoming fact clauses against the loaded program.
@@ -128,6 +153,7 @@ class IncrementalEngine:
             for pred, tups in new_delta.items():
                 self.rels[pred] |= tups
                 derived |= {(pred, t) for t in tups}
+            self._stamp((p, t) for p, ts in new_delta.items() for t in ts)
             delta = new_delta
         return derived
 
@@ -181,13 +207,17 @@ class IncrementalEngine:
         if any(c.retract for c in clauses):
             raise DatalogError(
                 "insert() received a retraction — use delete() or apply()")
-        return self._insert_facts(self._facts_of(clauses))
+        facts = self._facts_of(clauses)
+        with self._atomic():
+            return self._insert_facts(facts)
 
     def delete(self, facts_text, strategy="dred"):
         """Remove base facts (a trailing `~` is allowed but optional
         here); repair derived relations with DRed or Backward/Forward."""
         deleter = self._deleter(strategy)
-        return deleter(self._facts_of(parse(facts_text)))
+        facts = self._facts_of(parse(facts_text))
+        with self._atomic():
+            return deleter(facts)
 
     def apply(self, script, strategy="dred"):
         """Apply a mixed update script in one call: plain facts insert,
@@ -196,18 +226,19 @@ class IncrementalEngine:
 
             inc.apply("edge(n3, n4)~.  edge(n2, n9).")
         """
-        # Validate the whole script before touching anything, so a bad
-        # fact anywhere in it leaves the materialisation unchanged.
+        # Validate the whole script before touching anything; what only
+        # evaluation can find wrong, _atomic undoes.
         clauses = parse(script)
         deleter = self._deleter(strategy)
         facts = self._facts_of(clauses)
         deletes = [f for c, f in zip(clauses, facts) if c.retract]
         inserts = [f for c, f in zip(clauses, facts) if not c.retract]
         stats = {}
-        if deletes:
-            stats.update(deleter(deletes))
-        if inserts:
-            stats.update(self._insert_facts(inserts))
+        with self._atomic():
+            if deletes:
+                stats.update(deleter(deletes))
+            if inserts:
+                stats.update(self._insert_facts(inserts))
         return stats
 
     def _insert_facts(self, facts):
@@ -218,6 +249,7 @@ class IncrementalEngine:
             # insert cannot store the same predicate at another arity
             self.program.arity.setdefault(pred, len(tup))
             self.base.add((pred, tup))
+            self.engine.first_seen[pred, tup] = 0       # now stated
             if tup not in self.rels[pred]:
                 self.rels[pred].add(tup)
                 delta[pred].add(tup)
@@ -231,9 +263,12 @@ class IncrementalEngine:
         # Phase 1: over-delete.  A fact is a candidate if any derivation
         # of it passes through a deleted fact — and every candidate goes,
         # whether or not it has another derivation.
+        facts = set(facts)                # `p(a). p(a).` is one deletion
         candidates = self._affected(facts)
         for pred, tup in candidates:
             self.rels[pred].discard(tup)
+            if (pred, tup) not in self.base:
+                del self.engine.first_seen[pred, tup]
 
         # Explicit base facts swept up as collateral survive.
         seed = defaultdict(set)
@@ -254,6 +289,7 @@ class IncrementalEngine:
                 if f in candidates and tup not in self.rels[rule.head.pred]:
                     self.rels[rule.head.pred].add(tup)
                     seed[rule.head.pred].add(tup)
+                    self._stamp([f])
         self._propagate(seed)
 
         rederived = sum(1 for pred, tup in candidates
@@ -271,6 +307,7 @@ class IncrementalEngine:
         anything.  `blocked` carries the current proof path, so support
         is well-founded by construction — a fact cannot survive by
         deriving itself around a cycle."""
+        facts = set(facts)                # `p(a). p(a).` is one deletion
         affected = self._affected(facts)
         by_head = defaultdict(list)     # head -> (rule, body in join order)
         for r in self.rules:
@@ -297,6 +334,7 @@ class IncrementalEngine:
                 subst = match(rule.head.args, tup, {})
                 if subst is not None and solve(body, 0, subst, blocked):
                     proven[f] = True
+                    self._stamp([f])      # its premises were proven first
                     return True
             return False
 
@@ -323,6 +361,7 @@ class IncrementalEngine:
                 continue
             proven[f] = False
             self.rels[f[0]].discard(f[1])
+            del self.engine.first_seen[f]
             removed += 1
         self._drop_empty()
         return {"deleted": len(facts), "affected": len(affected),

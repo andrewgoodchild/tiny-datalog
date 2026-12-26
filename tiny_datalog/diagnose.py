@@ -187,34 +187,30 @@ def _wrong_step(oracle, pred, tup, trail, seen):
     """pred(tup) is derived and false.  Its derivation has a false
     premise (go there), or it does not (this rule is the culprit)."""
     label = format_atom(pred, tup)
-    derivation = _derivation_of(oracle.engine, pred, tup, oracle.index)
-    if derivation is None:
+    step = _derivation_of(oracle.engine, pred, tup, oracle.index)
+    if step is None:
         trail.append("%s should not hold, and the program states it" % label)
         return Finding("fact", None, pred, tup, None, [], trail)
-    rule, premises = derivation
+    rule = step.rule
     trail.append("%s should not hold   [via %s]" % (label, rule))
     if aggregate_of(rule.head):
         return Finding("aggregate", rule, pred, tup, None, [], trail)
     unsure = []
-    for lit, t in premises:
-        if is_comparison(lit):
+    for p in step.premises:
+        if p.kind == "comparison":
             continue
-        verdict = oracle(lit.atom.pred, t)
-        if lit.negated:
-            if verdict and ("missing", lit.atom.pred, t) not in seen:
-                return "missing", lit.atom.pred, t
+        verdict = oracle(p.pred, p.args)
+        if p.kind == "absent":
+            if verdict and ("missing", p.pred, p.args) not in seen:
+                return "missing", p.pred, p.args
             if verdict is None:
-                unsure.append("%s is missing"
-                              % format_atom(lit.atom.pred, t))
+                unsure.append("%s is missing" % format_atom(p.pred, p.args))
         elif verdict is False:
-            return "wrong", lit.atom.pred, t
+            return "wrong", p.pred, p.args
         elif verdict is None:
-            unsure.append("%s is wrong" % format_atom(lit.atom.pred, t))
-    subst = match(rule.head.args, tup, {})
-    for lit, t in premises:
-        subst = match(lit.atom.args, t, subst) or subst
+            unsure.append("%s is wrong" % format_atom(p.pred, p.args))
     return Finding("unsure" if unsure else "rule", rule, pred, tup,
-                   subst, unsure, trail)
+                   step.substitution, unsure, trail)
 
 
 def _missing_step(oracle, pred, tup, trail, seen):
@@ -322,9 +318,10 @@ def verdict_lines(f):
     out = ["  " * i + line for i, line in enumerate(f.trail)]
     label = format_atom(f.pred, f.tup)
     if f.kind in ("rule", "unsure"):
+        at = _bindings(f.subst)           # empty for `p :- q.`
         out += ["=> the rule at fault: %s" % f.rule,
-                "   its body is true and its head is false at %s"
-                % _bindings(f.subst)]
+                "   its body is true and its head is false"
+                + (" at %s" % at if at else "")]
     elif f.kind == "uncovered":
         out.append("=> a rule for %s/%d is missing, or one is too strict: "
                    "nothing true implies %s" % (f.pred, len(f.tup), label))
