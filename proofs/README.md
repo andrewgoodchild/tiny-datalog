@@ -114,10 +114,15 @@ itself. `results_right` says that a group then has all its members, once
 each, and that no other value would do. This is safe because a group is
 read from lower strata, which are finished: lesson 13's `one_meaning`.
 
+An engine also reports which integrity constraints are broken, and by
+what. `counterexamples_are_right` says that the list it gives is the
+whole list and nothing else, and `constraint_holds` that an empty one
+means the constraint holds.
+
 CI runs it on programs from the lessons, on random ones, and on a stored
 database after each of many repairs (`tests/test_checker.py`). It also
-changes one fact in right answers, or the last digit of one sum, and sees
-them refused. For a program that is not stratified and has no aggregates, `consistent_stable` is what remains: the answers
+changes one fact in right answers, or the last digit of one sum, or one
+counterexample, and sees them refused. For a program that is not stratified and has no aggregates, `consistent_stable` is what remains: the answers
 are a stable model (lesson 5), and there may be others.
 
 ## What is not
@@ -136,8 +141,7 @@ definition, which the tests compare with what Python gives.
 
 **What the checker does not cover.** It refuses `min` and `max` through
 recursion (15), and sums where a float among very large integers has them
-rounded before they are added. Integrity constraints are left out, since
-they change no answer.
+rounded before they are added.
 
 **What "every program finishes" takes for granted.**
 `stratified_terminates` covers `not`, comparisons and aggregates, as the

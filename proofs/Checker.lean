@@ -18,6 +18,10 @@ every rule once must give nothing that is not already an answer.  A
 wrong `Why` can make a right answer be refused, never a wrong one
 accepted.  An aggregate needs no `Why`: the checker works out every
 group for itself.
+
+An engine also says how each integrity constraint is broken, if it is.
+`reported` checks that against the answers: every counterexample listed is
+one, and there are no others (`counterexamples_are_right`).
 -/
 
 namespace Datalog.Checker
@@ -172,6 +176,8 @@ structure Claim where
   folds : List CFold
   level : HashMap String Nat
   answers : HashMap (Fact Value) Why
+  /-- `:- body.`, and the counterexamples the engine found -/
+  constraints : List (Body × List Values) := []
 
 def Claim.has (c : Claim) (f : Fact Value) : Bool := c.answers.contains f
 
@@ -254,6 +260,13 @@ def Claim.closed (c : Claim) (ix : Index) (r : CRule) : Bool :=
 def Claim.solved (c : Claim) (b : Body) (s : String → Value) : Bool :=
   b.pos.all (fun a => c.has (a.fill s)) && b.neg.all (fun a => !c.has (a.fill s)) && b.passes s
 
+/-- Are the solutions of the body the ones in `found`, and no others? -/
+def Claim.exactly (c : Claim) (ix : Index) (b : Body) (found : List Values) : Bool :=
+  let listed := HashSet.ofList (found.map fun v => b.row (look v))
+  b.safe [] && found.all (fun v => c.solved b (look v)) && everyMatch ix (fun vals =>
+    let s := look vals
+    !b.passes s || b.neg.any (fun a => c.has (a.fill s)) || listed.contains (b.row s)) b.pos []
+
 /-- Every solution of the body, once. -/
 def Claim.rows (c : Claim) (ix : Index) (b : Body) : List Values :=
   (HashSet.ofList (((allMatches ix b.pos []).map fun m => b.row (look m)).filter
@@ -332,6 +345,11 @@ def Claim.consistent (c : Claim) : Bool :=
   (c.unsupported rs).isNone && (c.unfinished ix rs).isNone
 
 def Claim.accepts (c : Claim) : Bool := c.stratified && c.consistent
+
+/-- Are the counterexamples of every constraint as the engine says? -/
+def Claim.reported (c : Claim) : Bool :=
+  let ix := c.index
+  c.constraints.all fun (b, found) => c.exactly ix b found
 
 /-! ## Why it can be believed -/
 
@@ -720,6 +738,29 @@ theorem results_right {c : Claim} {r : CFold}
     rw [of_unique hv (value_of hw) (same.map _)]
     simpa only [hw, Option.map_some] using mem
 
+/-! ### Counterexamples -/
+
+/-- **What passes `exactly` is the list of the solutions**, whole. -/
+theorem exactly_right {c : Claim} {b : Body} {found : List Values}
+    (h : c.exactly c.index b found = true) (s : String → Value) :
+    b.Solved (c.has · = true) s ↔ b.row s ∈ found.map fun v => b.row (look v) := by
+  unfold Claim.exactly at h
+  rw [Bool.and_eq_true, Bool.and_eq_true, everyMatch_all, List.all_eq_true, List.all_eq_true] at h
+  obtain ⟨⟨safe, sound⟩, whole⟩ := h
+  constructor
+  · intro hs
+    obtain ⟨m, hm, same⟩ := match_is hs.1
+    have hm' := solved_same safe (fun x hx => (same x hx).symm) hs
+    have row : b.row (look m) = b.row s := List.map_congr_left fun x hx => by rw [same x hx]
+    have := whole m hm
+    simp only [hm'.2.2, Bool.not_true, Bool.false_or, Bool.or_eq_true, List.any_eq_true,
+      HashSet.contains_ofList, List.contains_iff_mem, row] at this
+    exact this.resolve_left fun ⟨a, ha, h⟩ => hm'.2.1 a ha h
+  · intro h
+    obtain ⟨v, hv, e⟩ := List.mem_map.mp h
+    refine solved_same safe (fun x hx => ?_) (solved_iff.mp (sound v hv))
+    rw [← look_row (s := look v) x hx, e, look_row x hx]
+
 /-! ### The theorems -/
 
 /-- **Consistent answers give themselves back**, whether the program is
@@ -843,5 +884,22 @@ theorem accepted_answers_are_right {c : Claim} (h : c.accepts = true) :
   rw [Claim.accepts, Bool.and_eq_true] at h
   have strat := stratified_right h.1
   exact Aggregation.one_meaning strat (consistent_settled h.2) (Aggregation.eval_settled strat)
+
+/-- **And so are the counterexamples**: `s` breaks a constraint, in what
+    the program means, exactly if it is one of those listed. -/
+theorem counterexamples_are_right {c : Claim} (h : c.accepts = true) (r : c.reported = true)
+    (hb : (b, found) ∈ c.constraints) (s : String → Value) :
+    b.Solved (Aggregation.eval (meaning c.rules c.folds) c.levelOf) s ↔
+      b.row s ∈ found.map fun v => b.row (look v) := by
+  have same : Aggregation.eval (meaning c.rules c.folds) c.levelOf = (c.has · = true) :=
+    funext fun f => propext (accepted_answers_are_right h f).symm
+  rw [same]
+  exact exactly_right (List.all_eq_true.mp r _ hb) s
+
+/-- None listed, none there: the constraint holds. -/
+theorem constraint_holds {c : Claim} (h : c.accepts = true) (r : c.reported = true)
+    (hb : (b, []) ∈ c.constraints) :
+    ¬ ∃ s, b.Solved (Aggregation.eval (meaning c.rules c.folds) c.levelOf) s :=
+  fun ⟨s, hs⟩ => nomatch (counterexamples_are_right h r hb s).mp hs
 
 end Datalog.Checker

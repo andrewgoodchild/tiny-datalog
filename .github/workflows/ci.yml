@@ -85,10 +85,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: leanprover/lean-action@v1
+      # Lean is kept from one run to the next, and only fetched when
+      # proofs/lean-toolchain changes.  A server that answers 503 gets
+      # three more chances, which leanprover/lean-action does not give.
+      - uses: actions/cache@v4
         with:
-          lake-package-directory: proofs
-          build-args: "--wfail"
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('proofs/lean-toolchain') }}
+      - name: install Lean
+        working-directory: proofs
+        run: |
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          installer=https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh
+          fetch() {
+            [ -x "$HOME/.elan/bin/lake" ] || {
+              curl -sSfL "$installer" -o "$RUNNER_TEMP/elan-init.sh" &&
+              sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none --no-modify-path
+            } && lake --version     # this fetches the version named here
+          }
+          for pause in 15 45 90; do
+            fetch && exit 0
+            echo "::warning::could not fetch Lean; trying again in $pause s"
+            sleep "$pause"
+          done
+          fetch
+      - run: lake build --wfail
+        working-directory: proofs
       # and the checker built from them, on every engine's answers
       - run: python3 tests.py CheckerTests
         env:

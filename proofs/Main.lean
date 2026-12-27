@@ -9,12 +9,15 @@ standard output.  `check.py` writes the claims.  A claim is
     {"rules": [[HEAD, [ATOM...], [ATOM...], [[OP, TERM, TERM]...]]...],
      "folds": [[PREDICATE, [TERM...], FUNCTION, VARIABLE, [TERM...],
                 [ATOM...], [ATOM...], [[OP, TERM, TERM]...]]...],
+     "constraints": [[[ATOM...], [ATOM...], [[OP, TERM, TERM]...],
+                      [{VARIABLE: VALUE...}...]]...],
      "level": {PREDICATE: NUMBER...},
      "answers": [[PREDICATE, [VALUE...], RULE, {VARIABLE: VALUE...}]...]}
 
 with the answers in the order of their proofs.  `folds` are the rules
 with an aggregate, `FUNCTION(VARIABLE)`, between the other arguments of
-the head; an answer that one gives has any number for its RULE.  An ATOM is [PREDICATE,
+the head; an answer that one gives has any number for its RULE.  A
+constraint is a body and the counterexamples found.  An ATOM is [PREDICATE,
 [TERM...]], a TERM is ["X"] for a variable or a VALUE, and a VALUE is a
 string or {"n": NUMERATOR, "d": DENOMINATOR}.
 
@@ -79,15 +82,23 @@ def fold (j : Json) : Except String CFold := do
          pred, before := (← before.mapM term).toList, func := ← func f, over,
          after := (← after.mapM term).toList }
 
+def values (vals : Std.TreeMap.Raw String Json compare) : Except String Values :=
+  vals.toList.mapM fun (x, v) => do pure (x, ← value v)
+
+def constraint (j : Json) : Except String (Body × List Values) := do
+  let .arr #[.arr pos, .arr neg, .arr compare, .arr found] := j
+    | throw s!"not a constraint: {j.compress}"
+  pure (← body pos neg compare, (← found.mapM fun s => do values (← s.getObj?)).toList)
+
 def answer (age : Nat) (j : Json) : Except String (Fact Value × Why) := do
   let .arr #[.str p, .arr args, k, .obj vals] := j | throw s!"not an answer: {j.compress}"
-  let vals ← vals.toList.mapM fun (x, v) => do pure (x, ← value v)
-  pure ((p, (← args.mapM value).toList), { age, rule := ← k.getNat?, vals })
+  pure ((p, (← args.mapM value).toList), { age, rule := ← k.getNat?, vals := ← values vals })
 
 def claim (line : String) : Except String Claim := do
   let j ← Json.parse line
   let rules ← (← j.getObjVal? "rules").getArr?
   let folds ← (← j.getObjVal? "folds").getArr?
+  let constraints ← (← j.getObjVal? "constraints").getArr?
   let level ← (← j.getObjVal? "level").getObj?
   let answers ← (← j.getObjVal? "answers").getArr?
   let mut levels := ∅
@@ -98,7 +109,8 @@ def claim (line : String) : Except String Claim := do
     let (f, w) ← answer i answers[i]
     facts := facts.insert f w
   pure { rules := (← rules.mapM rule).toList, folds := (← folds.mapM fold).toList,
-         level := levels, answers := facts }
+         level := levels, answers := facts,
+         constraints := (← constraints.mapM constraint).toList }
 
 def Value.show : Value → String
   | .num q => if q.den = 1 then toString q.num else s!"{q.num}/{q.den}"
@@ -117,11 +129,15 @@ def complaint (c : Claim) : String :=
     | some (p, n) => s!"no: an answer is missing from {p}/{n}"
     | none => "no"
 
-/-- `right` is `accepted_answers_are_right`, and `stable` is
-    `consistent_stable`. -/
+/-- `right` is `accepted_answers_are_right` and `counterexamples_are_right`,
+    and `stable` is `consistent_stable`. -/
 def verdict (c : Claim) : String :=
   if c.consistent then
-    if c.stratified then "right"
+    if !c.reported then
+      let ix := c.index
+      let k := c.constraints.findIdx fun (b, found) => !c.exactly ix b found
+      s!"no: the counterexamples of constraint {k + 1} are not as listed"
+    else if c.stratified then "right"
     else if c.folds.isEmpty then "stable"
     else "no: an aggregate is not stratified"
   else complaint c
