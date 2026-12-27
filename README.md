@@ -173,7 +173,7 @@ tool.
 
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog && cd tiny-datalog
-python3 tests.py        # 613 tests; -j 4 runs 4 at a time
+python3 tests.py        # 621 tests; -j 4 runs 4 at a time
 ```
 
 The lessons, exercises and example programs come with the repository, not
@@ -232,14 +232,12 @@ volume see Soufflé, RDFox or Feldera, for hard search problems clingo, and
 for Datalog over a dozen SQL dialects
 [pyDatalog](https://pypi.org/project/pyDatalog/).
 
-Three things are missing on purpose:
+Two things are missing on purpose:
 
 - **Arithmetic.** `Z = X + 1` makes values nobody stated, and termination
   goes with it.
   [Lesson 14](https://github.com/andrewgoodchild/tiny-datalog/blob/main/lessons/14-arithmetic.md)
   is the whole story, including what to do instead.
-- **Role hierarchies** in the description-logic classifier, which SNOMED
-  would need.
 - **A REPL (interactive prompt).** Run a file, or call it from Python.
 
 [BACKLOG.md](https://github.com/andrewgoodchild/tiny-datalog/blob/main/BACKLOG.md)

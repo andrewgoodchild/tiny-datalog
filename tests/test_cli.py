@@ -558,6 +558,8 @@ class CoverageGapTests(unittest.TestCase):
                 ("define(and(a, b), c).", "define/2 needs an atomic concept"),
                 ("isa(a, 3).", "expected an atomic concept name, got 3"),
                 ("isa(a, some(3, b)).", "expected an atomic role name, got 3"),
+                ("subrole(r, 3).", "expected an atomic role name, got 3"),
+                ("chain(r, s).", "unknown ontology statement chain/2"),
                 ("isa(a, or(b, c)).", "not an EL concept expression: or(b"),
                 ("isa(or(a, b), c).", "not an EL concept expression: or(a")]:
             with self.subTest(text=text):

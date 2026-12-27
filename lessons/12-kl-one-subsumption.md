@@ -151,13 +151,75 @@ a parent is, in particular, having a child who is a person). That
 asterisked discovery is KL-ONE's party trick, reproduced by seven
 Datalog rules.
 
+## Roles that relate to each other
+
+So far a role is only a name. In medicine that is not enough:
+
+> The head of the femur is part of the femur. So a fracture of the head
+> of the femur is a fracture of the femur.
+
+Nothing above can find that. (It does find that a fracture of the femur
+is a fracture of a bone: `femur` *is* a `bone`, so this is the
+grandfather and the father again. But the head is not a femur. It is a
+part of one.) What is missing is a statement about the roles: *the site
+of a thing is also whatever that site is part of*. There are two kinds
+of such statement:
+
+```prolog
+subrole(due_to, linked_to).            % what is due to X is linked to X
+chain(site, part_of, site).            % a site, then the whole it is part of
+chain(part_of, part_of, part_of).      % a part of a part is a part
+```
+
+The first makes a **role hierarchy** and the others are **role chains**.
+A chain that gives back the role it began with, like the second, is
+called a right identity, and one that is the same role three times says
+that the role is transitive. Each kind takes one more rule:
+
+```prolog
+link(C, S, E) :- link(C, R, E), subrole(R, S).
+link(C, T, E) :- link(C, R, D), link(D, S, E), chain(R, S, T).
+```
+
+`--emit` leaves them out if the ontology has nothing for them to read.
+That is the whole change. The other seven never ask where a `link` came
+from:
+
+```
+$ python3 subsumption.py programs/anatomy.dl
+Classification (14 named concepts):
+  bone           (top of hierarchy)
+  burn           (top of hierarchy)
+  burn_due_to_fire ⊑  burn_linked_to_fire*
+  burn_linked_to_fire ⊑  burn
+  femur          ⊑  bone
+  femur_head     (top of hierarchy)
+  fire           (top of hierarchy)
+  fracture       ⊑  injury
+  fracture_of_bone ⊑  fracture
+  fracture_of_femur ⊑  fracture_of_bone*, leg_injury*
+  fracture_of_femur_head ⊑  fracture_of_femur*
+  injury         (top of hierarchy)
+  leg            (top of hierarchy)
+  leg_injury     ⊑  injury
+  (* = inferred by the classifier, not stated)
+```
+
+It is still polynomial, and lesson 2 says why: the rules are fixed, so
+only the facts grow, and there can be no more links than pairs of
+concepts times roles. That was not a foregone conclusion. In OWL 2 as a
+whole, chains have to obey an ordering, because without one the
+reasoning becomes undecidable.
+
+## Under the hood
+
 Two details worth reading in `tiny_datalog/subsumption.py`:
 normalisation mints fresh names (`gen_1`, ...) for nested expressions
 (so your own concept names may not begin `gen_`: they would merge),
 choosing the inclusion's direction by which side of ⊑ the expression
 sits on: a conservative extension, and essentially the structural
 normalisation KL-ONE performed;
-and the completion rules in `datalog()` are the CR1–CR6 calculus
+and the completion rules in `datalog()` are the CR1–CR8 calculus
 that industrial EL reasoners (ELK, Snorocket) implement with exactly the
 optimisations this course already taught: saturation is semi-naive
 fixpoint, and goal-directed subsumption checks are magic sets.
@@ -170,7 +232,7 @@ run. ELK and Snorocket implement the same completion rules as
 specialised saturation — indexed worklists instead of nested-loop
 joins — and `subsumption.py` now carries both: `classify()` hands the
 compiled program to the engine, `classify(fast=True)` (CLI `--fast`)
-runs the identical CR1–CR6 calculus natively, and the tests hold the
+runs the identical CR1–CR8 calculus natively, and the tests hold the
 two equal on every ontology they touch, unsatisfiability included.
 
 The gap is worth measuring rather than asserting. The benchmark
@@ -182,7 +244,7 @@ $ python3 benchmarks/generate.py ontology 300 > /tmp/ont300.dl
 
 The classifier now prints its own time, so the claim is the tool's,
 not this paragraph's: on those 300 chained definitions the compiled
-path reports about 4 seconds and `--fast` about 2 milliseconds — three
+path reports about 2.5 seconds and `--fast` about 3 milliseconds — three
 orders of magnitude, and the gap grows with size. (Time the whole
 *process* and you will see nearer 60×: once the reasoner costs
 milliseconds, interpreter startup and parsing dominate the wall clock
@@ -195,7 +257,7 @@ day one, and when the day comes that speed matters, the calculus is
 already the specification the fast implementation is tested against.
 That last clause has a name — **differential testing** — and it is
 this repository's favourite move: naive against semi-naive, DRed
-against Backward/Forward, five evaluation strategies against each
+against Backward/Forward, seven evaluation strategies against each
 other in the fuzzer, and now two classifiers. A slow, obviously-right
 implementation is never wasted work; it is the oracle every fast one
 answers to.
@@ -213,31 +275,38 @@ adding a fact to a Datalog program can take one away.
 ## Where this classifier stops
 
 Every other module in this course says where it runs out; here is this
-one's boundary, and it matters because the gap to a *real* medical
-classifier is exactly one letter of the alphabet.
+one's boundary, and it matters because a *real* medical classifier is
+closer than you might think, and still some way off.
 
-What ships is **EL⊥**: plain EL plus `disjoint(a, b).` axioms, read
-as A ⊓ B ⊑ ⊥. Disjointness buys the one verdict pure EL cannot give —
-*this definition is unsatisfiable* — and rules CR5/CR6 above carry the
-whole feature: a concept subsumed by ⊥ is reported as unsatisfiable
-(and excluded from the hierarchy, where it would otherwise sit under
-everything), and an existential with an impossible filler is
-impossible. Still missing: **⊤** (no universal concept), **role
-hierarchies** (`subrole(has_part, has_component)` is rejected, loudly,
-rather than silently ignored), **role chains and right identities**,
-nominals, datatypes, and there is no ABox at all: this reasons about
-definitions, never about individuals. ([Lesson 22](22-knowledge-graphs.md)
-is the other half: rules over the individuals of a knowledge graph.)
+What ships is **EL⁺ with ⊥**: EL, plus the two statements about roles,
+plus `disjoint(a, b).` axioms, read as A ⊓ B ⊑ ⊥. Disjointness buys the
+one verdict EL cannot give — *this definition is unsatisfiable* — and
+rules CR5/CR6 above carry the whole feature: a concept subsumed by ⊥ is
+reported as unsatisfiable (and excluded from the hierarchy, where it
+would otherwise sit under everything), and an existential with an
+impossible filler is impossible.
 
-SNOMED CT genuinely needs the role hierarchy and right identities
-(that's how "a fracture of the femur is a fracture of a bone" and
-part-whole propagation work), so it needs **ELH with right identities**
-— which is precisely what ELK and Snorocket implement, and precisely
-what this file does not. What generalises is the *method*: EL++
-reasoners are more completion rules of the same shape, over a richer
-normal form. Adding ⊥ was exactly the tractable exercise it looks
-like — CR5 and CR6 are what it took; adding role chains is a
-research-grade one.
+SNOMED CT publishes the exact list of what it uses. Beyond what is here,
+two things are on it:
+
+- **Reflexive roles.** Its `part_of` also relates everything to itself,
+  so that "any part of the femur" includes the femur. One more rule
+  does it (exercise 7).
+- **Values.** The strength of a tablet is a number, not a concept.
+
+Those two would complete the logic. They would not make this a SNOMED
+classifier. For that it must read SNOMED's own files, and get through
+some 350,000 concepts in reasonable time, where ELK takes seconds and
+nobody has tried this one.
+
+Also missing, and not on SNOMED's list: **⊤** (no universal concept),
+nominals, and any ABox. This reasons about definitions, never about
+individuals. ([Lesson 22](22-knowledge-graphs.md) is the other half:
+rules over the individuals of a knowledge graph.)
+
+What generalises is the *method*. ⊥ took two rules, and roles took two
+more. EL++ reasoners are more completion rules of the same shape, over a
+richer normal form.
 
 ## The tradeoff saga: pick your fragment, and know its price
 
@@ -289,7 +358,8 @@ that you are looking at a TBox, and *which* TBox. A field guide:
 | a mandatory link with a fixed target kind | ∃r.C — EL, this lesson's fragment, tractable |
 | an optional link ("*if* present, must be...") | ∀r.C — not EL; ask first whether it does any work |
 | "defined" kinds vs merely-labelled kinds | ≡ vs ⊑ — and only the defined ones can be *discovered* |
-| kinds that must never overlap | `disjoint/2` — EL⊥, which is what ships here |
+| kinds that must never overlap | `disjoint/2` — ⊥, which ships here |
+| something true of a part that carries over to the whole | a role chain — and ask *which* roles it holds for (exercise 6) |
 | helper kinds invented to carry a definition | nested existentials — stop inventing them, the classifier mints its own `gen_N` |
 | a ban on cycles so your checker terminates | a symptom: you are doing top-down structural subsumption — bottom-up completion needs no ban (Lesson 6 is the same discovery from the Datalog side) |
 
@@ -299,17 +369,19 @@ change the checker, not the model.
 
 ## Proving it
 
-The seven rules derive a subsumption exactly when it is true in every
+The nine rules derive a subsumption exactly when it is true in every
 possible world that satisfies the ontology
 ([`classifier`](../proofs/Proofs/Subsumption.lean)). Soundness is the
 easy half ([`sound`](../proofs/Proofs/Subsumption.lean)): check each
 rule once. Completeness looks impossible, since it says that whatever is
-true in *all* worlds, infinitely many of them, was derived by seven
+true in *all* worlds, infinitely many of them, was derived by nine
 rules. The trick is that one world is enough. Build it out of the
 derived facts themselves: its inhabitants are the concepts, and C counts
 as a D when `subs(C, D)` was derived
 ([`canonical_satisfies`](../proofs/Proofs/Subsumption.lean)). It obeys
-the ontology, because otherwise some rule could still fire. So anything
+the ontology, because otherwise some rule could still fire. (The two
+rules about roles cost it one line each: its links are the derived ones,
+so of course they obey `subrole` and `chain`.) So anything
 true everywhere is true there, and anything true there was derived. This
 is why EL is such a well-behaved fragment: with "or" in the language, no
 single world would do. The proof starts from the four normal forms; the
@@ -340,6 +412,17 @@ step that rewrites definitions into them is not covered.
    the first `gen_N` name ends up carrying. Then order the confused
    special — a dish that is also a drink — and watch the classifier
    refuse to seat it.
+
+6. Add `amputation_of_femur_head` and `amputation_of_leg` to
+   `programs/anatomy.dl`, defined with `site` as the fractures are. What
+   does the classifier conclude, and would a surgeon agree? Change the
+   ontology so that fractures still carry over to the whole and
+   amputations do not.
+
+7. Add `define(of_the_femur, some(part_of, femur)).` to
+   `programs/anatomy.dl`. The head is `of_the_femur`; is the femur? Write
+   the rule that reads a fact `reflexive(part_of).`, add both to the
+   output of `--emit`, and ask again.
 
 Next: [aggregation](13-aggregation.md) — counting without
 contradiction.

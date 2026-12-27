@@ -72,3 +72,43 @@ to stop writing by hand.
 And the confused special: add `define(confused, and(dish, drink)).`
 and the classifier reports `confused ⊑ ⊥ (unsatisfiable)` — the menu
 item that cannot exist, caught by CR5/CR6 rather than by a customer.
+
+**6. Not everything carries over.**
+
+`amputation_of_femur_head ⊑ amputation_of_leg`, and no surgeon would
+agree. The classifier is right about what it was told: an amputation has
+a `site`, and a `site` carries over from a part to the whole.
+
+So the mistake is in using one role for two relations. Where an injury
+*is* carries over. What an operation *takes away* does not. Give it a
+role of its own, which no chain mentions:
+
+```prolog
+define(amputation_of_femur_head, and(amputation, some(removes, femur_head))).
+define(amputation_of_leg,        and(amputation, some(removes, leg))).
+```
+
+The logic cannot find this for you, since both ontologies are
+consistent. It takes somebody who knows about legs to read the
+conclusions, and it is why a list of what the classifier *newly* infers
+is the thing to review after an edit.
+
+**7. The femur is part of the femur.**
+
+`femur_head ⊑ of_the_femur` is found, and `femur ⊑ of_the_femur` is not.
+Nothing makes a link from the femur to itself. This does:
+
+```prolog
+reflexive(part_of).
+link(C, R, C) :- concept(C), reflexive(R).
+```
+
+```sh
+(cat programs/anatomy.dl; echo 'define(of_the_femur, some(part_of, femur)).') > /tmp/anatomy.dl
+python3 subsumption.py --emit /tmp/anatomy.dl > /tmp/compiled.dl
+echo 'reflexive(part_of). link(C, R, C) :- concept(C), reflexive(R).' >> /tmp/compiled.dl
+python3 datalog.py -q 'subs(femur, of_the_femur)' /tmp/compiled.dl
+```
+
+SNOMED CT uses exactly this, so that a disorder of the femur "or any part
+of it" needs one definition and not two.

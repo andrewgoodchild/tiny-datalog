@@ -1,5 +1,5 @@
 /-!
-# Lesson 12: the seven rules decide subsumption
+# Lesson 12: the nine rules decide subsumption
 
 `C` is subsumed by `D` if every possible instance of C is one of D, in
 every world that satisfies the ontology.  The ontology is already in the
@@ -16,6 +16,8 @@ structure Ontology (N R : Type) where
   isa2 : N → N → N → Prop        -- D₁ ⊓ D₂ ⊑ E
   isaSome : N → R → N → Prop     -- D ⊑ ∃R.E
   someIsa : R → N → N → Prop     -- ∃R.D ⊑ E
+  subrole : R → R → Prop         -- R ⊑ S
+  chain : R → R → R → Prop       -- R ∘ S ⊑ T
   named : isaSome d r e → concept e
 
 mutual
@@ -29,6 +31,8 @@ inductive Subs (O : Ontology N R) : N → N → Prop
   | dead : Link O c r d → Subs O d O.bot → Subs O c O.bot
 inductive Link (O : Ontology N R) : N → R → N → Prop
   | mk : Subs O c d → O.isaSome d r e → Link O c r e
+  | sub : Link O c r e → O.subrole r s → Link O c s e
+  | chain : Link O c r d → Link O d s e → O.chain r s t → Link O c t e
 end
 
 /-- A world: things, which concepts they fall under, and their roles. -/
@@ -42,6 +46,8 @@ structure World.Satisfies (W : World N R Thing) (O : Ontology N R) : Prop where
   isa2 : O.isa2 d₁ d₂ e → ∀ x, W.is d₁ x → W.is d₂ x → W.is e x
   isaSome : O.isaSome d r e → ∀ x, W.is d x → ∃ y, W.rel r x y ∧ W.is e y
   someIsa : O.someIsa r d e → ∀ x y, W.rel r x y → W.is d y → W.is e x
+  subrole : O.subrole r s → ∀ x y, W.rel r x y → W.rel s x y
+  chain : O.chain r s t → ∀ x y z, W.rel r x y → W.rel s y z → W.rel t x z
 
 /-- What the rules derive is true in every world. -/
 theorem sound {O : Ontology N R} {W : World N R Thing} (h : W.Satisfies O) :
@@ -49,7 +55,7 @@ theorem sound {O : Ontology N R} {W : World N R Thing} (h : W.Satisfies O) :
   intro c d s
   refine Subs.rec (motive_1 := fun c d _ => ∀ x, W.is c x → W.is d x)
     (motive_2 := fun c r d _ => ∀ x, W.is c x → ∃ y, W.rel r x y ∧ W.is d y)
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ s
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ s
   · exact fun _ _ hx => hx
   · exact fun _ a ih x hx => h.isa1 a x (ih x hx)
   · exact fun _ _ a i j x hx => h.isa2 a x (i x hx) (j x hx)
@@ -61,6 +67,13 @@ theorem sound {O : Ontology N R} {W : World N R Thing} (h : W.Satisfies O) :
     obtain ⟨y, _, hy⟩ := i x hx
     exact absurd (j y hy) (h.bot y)
   · exact fun _ a ih x hx => h.isaSome a x (ih x hx)
+  · intro _ _ _ _ _ a i x hx
+    obtain ⟨y, hr, hy⟩ := i x hx
+    exact ⟨y, h.subrole a x y hr, hy⟩
+  · intro _ _ _ _ _ _ _ _ a i j x hx
+    obtain ⟨y, hr, hy⟩ := i x hx
+    obtain ⟨z, hs, hz⟩ := j y hy
+    exact ⟨z, h.chain a x y z hr hs, hz⟩
 
 /-- The trick for the other direction: build one world out of the
     derived facts.  Its things are the concepts themselves (those that
@@ -75,6 +88,8 @@ theorem canonical_satisfies (O : Ontology N R) : (canonical O).Satisfies O where
   isa1 a _ h := .isa1 h a
   isa2 a _ h k := .isa2 h k a
   someIsa a _ _ l h := .some l h a
+  subrole a _ _ l := .sub l a
+  chain a _ _ _ l k := .chain l k a
   isaSome := by
     intro d r e a x h
     have link : Link O x.1 r e := .mk h a
