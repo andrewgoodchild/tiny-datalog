@@ -205,6 +205,22 @@ same mathematician, working the two sides of the missing subtraction.)
   semirings don't have. Making *that* work is precisely the DBSP insight
   (Lesson 10 discusses it).
 
+## Proving it
+
+Apply a homomorphism afterwards and you get what you would have got by
+evaluating with it from the start, in every round, on every program
+([`specialise_later`](../proofs/Proofs/Semirings.lean)). The proof is
+short, and the surprise is what it does not use: no semiring law at all.
+Evaluation is only adding and multiplying, and a homomorphism is by
+definition something that passes through both. The other half is an
+impossibility, [`no_counting_later`](../proofs/Proofs/Semirings.lean):
+no function whatever turns why-provenance into counts. The trick is the
+lesson's own example. Two facts have the same why-value and different
+counts, and a function cannot give one input two outputs. Not proved:
+that provenance polynomials are the free semiring. It is a well-known
+result, but it needs a theory of polynomials, which is in Lean's large
+mathematics library and not in the language itself, and these proofs use
+only the language.
 
 ## Exercises
 

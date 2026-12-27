@@ -148,6 +148,24 @@ programmers hit most: a *legitimate universal condition* inside a
 recursion, which looks like one of the above and is neither.
 [Lesson 6](06-for-all.md) is entirely about it.
 
+## Proving it
+
+The engine picks one stratification out of many. Why does the choice not
+matter? The obvious proof, comparing two evaluations stratum by stratum,
+gets nowhere, because their strata do not line up. The trick is a
+detour. Call a set of facts *stable* if it gives itself back when every
+`not` is answered by looking in it (lesson 5 makes much more of this).
+Evaluating by strata always gives a stable set
+([`eval_stable`](../proofs/Proofs/Negation.lean)), and a stratified
+program has only one
+([`stable_unique`](../proofs/Proofs/Negation.lean)), so any two
+stratifications give the same answers
+([`any_stratification`](../proofs/Proofs/Negation.lean)). The step that
+carries the weight is [`lower`](../proofs/Proofs/Negation.lean): a fact
+depends only on `not`s about *strictly* lower strata. Change "strictly
+lower" to "no higher" and Lean rejects the proof at that step, as it
+should, since `p :- not p.` would then count as stratified.
+
 ## Exercises
 
 1. Write `has_no_children(X)` over the family data from Lesson 1.

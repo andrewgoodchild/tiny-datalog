@@ -297,6 +297,24 @@ The last row deserves its sentence: cyclic definitions are not a
 modelling error, they are a *checker* limitation, and the fix is to
 change the checker, not the model.
 
+## Proving it
+
+The seven rules derive a subsumption exactly when it is true in every
+possible world that satisfies the ontology
+([`classifier`](../proofs/Proofs/Subsumption.lean)). Soundness is the
+easy half ([`sound`](../proofs/Proofs/Subsumption.lean)): check each
+rule once. Completeness looks impossible, since it says that whatever is
+true in *all* worlds, infinitely many of them, was derived by seven
+rules. The trick is that one world is enough. Build it out of the
+derived facts themselves: its inhabitants are the concepts, and C counts
+as a D when `subs(C, D)` was derived
+([`canonical_satisfies`](../proofs/Proofs/Subsumption.lean)). It obeys
+the ontology, because otherwise some rule could still fire. So anything
+true everywhere is true there, and anything true there was derived. This
+is why EL is such a well-behaved fragment: with "or" in the language, no
+single world would do. The proof starts from the four normal forms; the
+step that rewrites definitions into them is not covered.
+
 ## Exercises
 
 1. Add `define(grandmother, and(woman, some(has_child, parent))).` and

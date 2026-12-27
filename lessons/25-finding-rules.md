@@ -346,6 +346,20 @@ matters.
 All of them still build rules a literal at a time and judge recursion
 by lookup. The next lesson drops both habits.
 
+## Proving it
+
+What the search relies on is that adding a literal never makes a rule
+cover more ([`specialise`](../proofs/Proofs/RuleSearch.lean)). That is
+why a rule that covers negatives is mended by adding literals, and why a
+positive example, once lost, need not be looked for further down. The
+proof is one line, since whatever satisfies the longer body satisfies
+the shorter. The theorem you would like to have, that FOIL finds a good
+rule whenever there is one, is not here because it is false. This lesson
+has the counterexamples: the greedy step can prefer a literal that leads
+nowhere, and `sg(X, Y) :- sg(Y, X).` scores perfectly and derives
+nothing. No proof can repair that. Lesson 26 changes the algorithm
+instead, and gets a theorem.
+
 ## Exercises
 
 1. Before running anything: the first candidate for `ancestor` is

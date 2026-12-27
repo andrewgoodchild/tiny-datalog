@@ -383,6 +383,24 @@ SQLite's joins for most, Generic Join for the cycles.
 Lesson 7's magic sets reduce *which facts* are wanted, this lesson
 reduces what each costs, and the two multiply.
 
+## Proving it
+
+Generic Join finds the solutions of a rule's body, all of them and
+nothing else, whichever literal's values it goes through and in whatever
+order it takes the variables
+([`finds_the_solutions`](../proofs/Proofs/GenericJoin.lean)). So the
+clever choice of the shortest list is only ever about speed. The trick
+is to find what stays true on the way down
+([`join_iff`](../proofs/Proofs/GenericJoin.lean)): every literal still
+has some fact that agrees with all the values chosen so far. At the last
+variable that is the definition of a solution. The other claim, that it
+keeps to the AGM bound, is not proved. The bound comes out of linear
+programming or the theory of entropy, so it needs real numbers and
+logarithms, which Lean has only in its large mathematics library; and
+"time" would need a machine whose steps can be counted. Dilworth's
+theorem, which gives the fewest indexes, is provable but is not about
+Datalog. The engine's own `--work` counts are the evidence offered here.
+
 ## Exercises
 
 1. A relation `r(A, B, C)`, stored in that order, is looked up by `B`,

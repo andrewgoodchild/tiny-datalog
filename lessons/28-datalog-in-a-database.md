@@ -480,6 +480,25 @@ digit.
 **Integers have 64 bits** here, and any number of them in the rest of
 the course. A larger one is refused, never rounded.
 
+## Proving it
+
+(This gives away exercises 2 and 4, so try those first.) The linear and
+the non-linear `path` find the same facts
+([`same_paths`](../proofs/Proofs/OneQuery.lean)), so rewriting one into
+the other to please SQL is safe. The work is to show that a path
+followed by a path can be rebuilt one edge at a time. The second theorem
+is about a mistake. Give the non-linear rule to a recursive query that
+reads only the last round's rows on both sides, and on a chain it finds
+just the paths whose length is a power of two
+([`powers_of_two`](../proofs/Proofs/OneQuery.lean)), so the path of
+length three is lost, with no error
+([`lost`](../proofs/Proofs/OneQuery.lean)). The trick is to prove more
+than was asked: the missing path is hard to rule out alone, and easy
+once you know every length there is. What is not proved is that the SQL
+this lesson generates means what the rules mean. That would need
+SQLite's behaviour written down in Lean, types and affinity included, so
+it is tested against the other engines instead.
+
 ## Exercises
 
 1. Translate `clear(S) :- runs(S, _), not affected(S).` into SQL by

@@ -524,6 +524,11 @@ contains, so choosing the bias is most of what a person contributes.
 meet and a join; here, all possible fact-sets ordered by ⊆. The stage
 on which Knaster–Tarski performs. *(Lesson 2)*
 
+**Lean.** A programming language in which a statement is a type and a
+proof is a program of that type, so the compiler checks proofs. The
+"Proving it" paragraphs link to theorems written in it, in
+[proofs/](../proofs/README.md). *(Lessons 1–29)*
+
 **Local scheduling.** In SLG resolution, running the newest table's
 work first and completing a group of tables as soon as its own work
 runs out, rather than when all work has. XSB's default; `slg.py` uses

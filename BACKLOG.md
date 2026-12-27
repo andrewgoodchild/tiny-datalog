@@ -28,6 +28,13 @@ Parked for now: the REPL and both debuggers below.
   This is also why the magic-sets timing in the README comes out the
   way it does.
 
+## Proofs
+
+`proofs/` covers the algorithms, not the code, and its README lists the
+theorems left out and why. The nearest ones to add: Backward/Forward
+(lesson 10), termination under weak acyclicity (lesson 22), and the
+propagating variant of defeasible logic (lesson 18).
+
 ## Tabling
 
 Done: `slg.py` (lesson 15) has suspend and resume, completion by

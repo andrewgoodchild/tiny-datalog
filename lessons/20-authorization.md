@@ -315,6 +315,23 @@ Lesson 17's checks apply unchanged. Authorization adds three:
 And keep the derivation of every decision you log. "Access granted"
 tells an auditor nothing, but a derivation tree is the audit.
 
+## Proving it
+
+If a fact that rules use without `not` goes missing, nobody gains access
+([`lost_grant`](../proofs/Proofs/Authorization.lean)). If a fact they
+use under `not` goes missing, nobody loses it
+([`lost_revocation`](../proofs/Proofs/Authorization.lean)), and somebody
+may gain it ([`fails_open`](../proofs/Proofs/Authorization.lean)). So
+which way a policy fails can be read off its text, without running it.
+There is no trick, only two theorems from earlier lessons put to work:
+more facts never lose an answer (lesson 2), and believing more makes
+fewer `not`s succeed (lesson 5). Attenuation is shorter still. A token
+needs every check to pass, so an added block can only remove requests
+([`attenuation`](../proofs/Proofs/Authorization.lean)). What is not
+proved is that nobody can forge or shorten a token. That rests on
+signatures, and the security of a signature is an assumption about how
+much computing an attacker can do, not a theorem.
+
 ## Exercises
 
 1. **Separation of duties.** Add `requested(R, U)` and `approved(R, U)`

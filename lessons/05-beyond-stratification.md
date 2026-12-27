@@ -396,6 +396,24 @@ stable model contains another. The exhaustive search is still there
 behind `exhaustive=True`, and the test suite holds the two to the same
 answers on random programs.
 
+## Proving it
+
+The barber program has no stable model
+([`no_model`](../proofs/Proofs/StableModels.lean)) and the two-way
+choice has two ([`two_models`](../proofs/Proofs/StableModels.lean));
+each proof is this lesson's argument, written out. The theorem with some
+depth joins the two semantics: everything the well-founded model calls
+true is in every stable model, and everything it calls false is in none
+([`inside_every_stable`](../proofs/Proofs/StableModels.lean)). The trick
+is that the reduct turns things upside down. Believe more facts, and
+fewer `not`s succeed, so less is derived
+([`gamma_anti`](../proofs/Proofs/StableModels.lean)). An underestimate
+of the truth therefore gives an overestimate, and that gives back a
+better underestimate, with every stable model caught in between at each
+step. That finding a stable model is NP-hard is not proved here. A proof
+would first have to define, in Lean, a computer and the time it takes,
+and that is a project of its own.
+
 ## Exercises
 
 1. The lesson gave away the barber's verdict, so earn it back: change

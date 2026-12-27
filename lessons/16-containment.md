@@ -167,6 +167,21 @@ themselves just conjunctive queries); and maximal is not complete — on
 some databases the views simply never saw the rows your query needs,
 and no rewriting can conjure them back.
 
+## Proving it
+
+This is the theorem of Chandra and Merlin that the lesson rests on: one
+query is contained in another exactly when there is a homomorphism
+between them ([`containment`](../proofs/Proofs/Containment.lean)). It is
+startling because one side is a search through finitely many maps and
+the other speaks of every database there could ever be. From map to
+containment is easy: follow the map, then the match. The trick is all in
+the other direction. Out of infinitely many databases, ask about one,
+the first query's own body with its variables frozen into values. The
+first query certainly has an answer there. If the second finds it too,
+the way it matched *is* the homomorphism. The proof allows constants.
+With `not` or comparisons the theorem is false as it stands, because one
+frozen database no longer speaks for all the others.
+
 ## Exercises
 
 1. Minimise by hand, then check: `q(X) :- e(X, Y), e(Y, Z), e(X, U), e(U, V).`

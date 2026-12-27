@@ -131,6 +131,22 @@ bound by a positive body literal. This is what keeps every relation
 finite. The same function enforces the function-symbol ban: the
 Datalog boundary from Lesson 11 is four lines of `isinstance(a, Struct)`.
 
+## Proving it
+
+Safety is a check on how a rule is written. What it buys is a theorem: a
+safe program never produces a value that is not written somewhere in it
+([`nothing_from_nowhere`](../proofs/Proofs/SafeRules.lean)). The link
+goes to a proof in Lean, a language where a proof is a program and the
+compiler refuses a wrong one. Every lesson from here on that has
+something to prove ends with a paragraph like this one, and
+[proofs/](../proofs/README.md) says how to read and run them; the course
+never depends on it. The proof follows a value backwards. Either the
+rule's head spells it out, or a variable put it there, and then safety
+says the same variable is in the body, so the value was already in an
+earlier fact and the question repeats one step down. A derivation is
+finite, so this ends at a constant in the program. Without safety there
+is nothing in the body to follow, and the proof stops exactly there.
+
 ## Exercises
 
 1. Add `cousin(X, Y)` — two people whose parents are siblings. Does your

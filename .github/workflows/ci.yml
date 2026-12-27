@@ -78,6 +78,18 @@ jobs:
           print("console scripts ok:", *names)
           EOF
 
+  # The theorems behind the lessons (proofs/README.md).  --wfail makes a
+  # proof with a hole in it an error; Lean's version is pinned by
+  # proofs/lean-toolchain.
+  proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: proofs
+          build-args: "--wfail"
+
   # Answers checked against engines this repo did not write: the
   # datalog-conformance corpus (Souffle, Nemo, Crepe), through all seven
   # evaluation strategies, in four parts side by side.  Pinned so a new corpus release is a

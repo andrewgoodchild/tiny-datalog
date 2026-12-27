@@ -443,6 +443,24 @@ be defended.
 - SQLite, *ANALYZE* (sqlite.org/lang_analyze.html) and *The SQLite Query
   Optimizer Overview* (sqlite.org/optoverview.html).
 
+## Proofs in Lean
+
+The "Proving it" paragraphs link to [proofs/](../proofs/README.md). Work
+that goes further:
+
+- J. Tantow, L. Gerlach, S. Mennicke and M. Krötzsch, *Verifying Datalog
+  Reasoning with Lean*, ITP 2025 — a checker, proved correct in Lean, for
+  the results of a real Datalog engine.
+- *A Shallow Embedding of Datalog in Lean*, 2026 (arXiv 2605.02113).
+- *The Chase in Lean: Crafting a Formal Library for Existential Rule
+  Research*, 2026 (arXiv 2604.22531) — for lesson 22.
+- *LeanASP: An Executable and Cross-Checked Formalisation of the
+  Stable-Model Semantics in Lean 4*, 2026 (arXiv 2612.15324) — for
+  lesson 5.
+- V. Benzaken, É. Contejean and S. Dumbrava, *Certifying Standard and
+  Stratified Datalog Inference Engines in SSReflect*, ITP 2017 — the
+  same questions as lessons 2 and 3, in Coq.
+
 ## Elsewhere
 
 - W. Merrill and A. Sabharwal, *The Expressive Power of Transformers

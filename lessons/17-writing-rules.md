@@ -383,6 +383,20 @@ regulation. That is the division of labour, and it is why the
 derivation matters; it makes the human's remaining job small enough to
 actually do.
 
+## Proving it
+
+The three guarded rules in the table of timings have the same 144
+answers, and that needed no measuring. Reorder a body, or repeat a
+literal, and the program derives the same facts
+([`same_answers`](../proofs/Proofs/BodyOrder.lean)). The proof is a few
+lines, and the reason is the interesting part. A rule fires when *every*
+literal of its body holds, and "every" knows nothing of order or
+repetition. Order matters only to an engine that has to look for the
+facts, which is why it can make a rule nearly seven times slower and
+never wrong. The other advice in this lesson has no theorem and could
+not have one: whether a rule says what its author meant is not a
+question about the rule alone. Lesson 27 is about what to do instead.
+
 ## Exercises
 
 1. Add "a member with more than two overdue loans is suspended

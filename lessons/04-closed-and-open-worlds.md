@@ -221,6 +221,20 @@ If you take one habit from this lesson: when you see `not` in a rule,
 ask *whose authority says this is absent*, and if the answer is "no
 one, the row just isn't there", you have found a bug waiting.
 
+## Proving it
+
+What a program derives is exactly what is true in every model of its
+rules ([`yes_agrees`](../proofs/Proofs/OpenWorld.lean)), so on "yes" the
+two worlds agree. They part over silence. If a fact is not derived, one
+model has it and another does not
+([`silence`](../proofs/Proofs/OpenWorld.lean)), and rules without `not`
+never entail that anything is false
+([`nothing_is_denied`](../proofs/Proofs/OpenWorld.lean)). The trick is
+to think of the silliest model there is, the one where every fact is
+true. It obeys every rule, because a rule can only ever ask for more
+facts to be true, and nothing is false in it. So the closed world's "no"
+cannot be found in the rules. It is an extra assumption, and it is ours.
+
 ## Exercises
 
 1. Add `employment_checked(dana).` to `programs/missing-data.dl` and

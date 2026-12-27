@@ -562,6 +562,22 @@ exception is the equivalent mutant, and it is an exception for the
 reason the course keeps returning to: the language was kept small
 enough for the question to have an answer.
 
+## Proving it
+
+Under every wrong answer there is a rule that went from right premises
+to a wrong conclusion
+([`some_rule_is_wrong`](../proofs/Proofs/Diagnosis.lean)). The proof is
+Shapiro's algorithm, or the algorithm is the proof: if the rule at the
+top has a wrong premise, go down to it, and since a derivation is
+finite, the descent ends at a rule whose premises are all right. A
+missing answer comes with no such promise. With `p :- p.`, p can be
+missing even though a rule seems to cover it, and every step down leads
+back to p ([`missing_can_hide`](../proofs/Proofs/Diagnosis.lean)). A
+wrong answer has a derivation to walk through, and a missing one has
+only the absence of any. That is the reason behind the asymmetry this
+lesson kept meeting: a wrong answer convicts a rule, and a missing one
+only narrows the list of suspects.
+
 ## Exercises
 
 1. Draft 2 of the lending policy passes `--wrong 'may_borrow(kim)'`
