@@ -12,15 +12,14 @@ be an instance of D — a statement about definitions, not about any
 particular database.
 
 This module implements subsumption for the EL concept language —
-conjunction and existential restriction — by the standard
-completion-rule calculus.  EL is the tractable core that the
-SNOMED-scale reasoners (ELK, Snorocket) are built on; they implement
-its extensions (EL++/ELH: top, bottom, role hierarchies, right
-identities), which SNOMED CT actually requires and this module does
-not.  See "Where this stops", below.  The twist that earns it a place in this
-repository: after normalisation, the completion rules are *literally a
-positive Datalog program*, and this module simply compiles the ontology
-to facts + seven rules and hands them to the engine from datalog.py.
+conjunction and existential restriction — with disjointness, role
+hierarchies and role chains, by the standard completion-rule calculus.
+That is the core of what the SNOMED-scale reasoners (ELK, Snorocket)
+do; "Where this stops", below, has the rest.  The twist that earns it a
+place in this repository: after normalisation, the completion rules are
+*literally a positive Datalog program*, and this module simply compiles
+the ontology to facts + seven rules, or nine if it relates its roles to
+each other, and hands them to the engine from datalog.py.
 Classification is a fixpoint; goal-directed subsumption checks even work
 under magic sets.  (`--emit` prints the compiled Datalog so you can run
 it yourself.)
@@ -33,7 +32,11 @@ expressions are the compound terms Datalog itself forbids):
                                             % defined: necessary AND
                                             % sufficient — classifiable
     role(has_child).                        % optional declaration
-    disjoint(cat, dog).                     % cat ⊓ dog ⊑ ⊥ (EL⊥)
+    disjoint(cat, dog).                     % cat ⊓ dog ⊑ ⊥
+    subrole(caused_by, linked_to).          % caused_by ⊑ linked_to
+    chain(site, part_of, site).             % site ∘ part_of ⊑ site: the
+                                            % site of a thing is also the
+                                            % site it is part of
 
 Expressions: atomic names, and(...) with two or more conjuncts, and
 some(role, expression).  The predicates subs, link, concept, isa1, isa2,
@@ -47,13 +50,13 @@ extension: subsumptions among the *named* concepts are unchanged.
 
 Where this stops
 ----------------
-EL⊥: EL plus disjointness (`disjoint/2` = A ⊓ B ⊑ ⊥), enough to detect
-unsatisfiable definitions via two extra rules (⊥ is below everything;
-∃r.⊥ is ⊥).  No ⊤, no role hierarchies (`subrole/2` is rejected, not
-ignored), no role chains, nominals, datatypes, or ABox: definitions
-only, never individuals.  The completion-rule *method* extends to all of that —
-that is exactly how EL++ reasoners are built — but these seven rules
-are complete only for what is listed above.
+EL⁺ with ⊥: EL plus role inclusions (`subrole/2`, `chain/3`) and
+disjointness (`disjoint/2` = A ⊓ B ⊑ ⊥), enough to detect unsatisfiable
+definitions.  A transitive role is chain(r, r, r).  No ⊤, reflexive
+roles, nominals, datatypes, or ABox: definitions only, never
+individuals.  The completion-rule *method* extends to all of that —
+that is exactly how EL++ reasoners are built — but these nine rules are
+complete only for what is listed above.
 """
 
 from __future__ import annotations
@@ -79,14 +82,18 @@ class Ontology:
         isa2(A1, A2, B)    A1 ⊓ A2 ⊑ B
         isa_some(A, r, B)  A ⊑ ∃r.B
         some_isa(r, A, B)  ∃r.A ⊑ B
+
+    and two forms for roles, which need no normalising:
+
+        subrole(r, s)      r ⊑ s
+        chain(r, s, t)     r ∘ s ⊑ t
     """
 
     def __init__(self):
-        self.isa1 = []
-        self.isa2 = []
-        self.isa_some = []
-        self.some_isa = []
+        self.isa1, self.isa2 = [], []
+        self.isa_some, self.some_isa = [], []
         self.disjoint = []      # (A, B) pairs: A ⊓ B ⊑ ⊥
+        self.subrole, self.chain = [], []
         self.concepts = set()   # every atomic name, fresh ones included
         self.named = set()      # concepts the user actually named
         self.roles = set()
@@ -123,10 +130,13 @@ class Ontology:
             elif pred == "disjoint" and len(args) == 2:
                 ont.disjoint.append((ont._concept_name(args[0]),
                                      ont._concept_name(args[1])))
+            elif (pred, len(args)) in (("subrole", 2), ("chain", 3)):
+                getattr(ont, pred).append(tuple(map(ont._role_name, args)))
             else:
                 raise DatalogError(
                     "unknown ontology statement %s/%d (expected isa/2, "
-                    "define/2, role/1, primitive/1 or disjoint/2): %s"
+                    "define/2, role/1, primitive/1, disjoint/2, subrole/2 "
+                    "or chain/3): %s"
                     % (pred, len(args), clause))
         return ont
 
@@ -167,10 +177,7 @@ class Ontology:
     def _conjuncts(expr):
         # flatten nested and(...)s into one list
         if isinstance(expr, Struct) and expr.functor == "and":
-            out = []
-            for a in expr.args:
-                out.extend(Ontology._conjuncts(a))
-            return out
+            return [c for a in expr.args for c in Ontology._conjuncts(a)]
         return [expr]
 
     def _axiom(self, lhs, rhs, told=False):
@@ -247,25 +254,23 @@ class Ontology:
     def datalog(self):
         """The completion calculus as a Datalog program (AST clauses).
 
-        Facts encode the normalised TBox; the rules are the EL⊥
-        completion rules (CR1–CR4 plus reflexivity).  subs(C, D) in the
-        fixpoint means C ⊑ D."""
+        Facts encode the normalised TBox; the rules are the completion
+        rules (CR1–CR6 plus reflexivity, and CR7 and CR8 if the ontology
+        has something for them to read).  subs(C, D) in the fixpoint
+        means C ⊑ D."""
         def atom(pred, *names):
             return Atom(pred, tuple(Const(n) for n in names))
 
         names = sorted(self.concepts) + (["bot"] if self.disjoint else [])
         clauses = [Rule(atom("concept", c), ()) for c in names]
         clauses += [Rule(atom("isa2", a, b, "bot"), ()) for a, b in self.disjoint]
-        clauses += [Rule(atom("isa1", a, b), ()) for a, b in self.isa1]
-        clauses += [Rule(atom("isa2", a1, a2, b), ())
-                    for a1, a2, b in self.isa2]
-        clauses += [Rule(atom("isa_some", a, r, b), ())
-                    for a, r, b in self.isa_some]
-        clauses += [Rule(atom("some_isa", r, a, b), ())
-                    for r, a, b in self.some_isa]
+        for form in ("isa1", "isa2", "isa_some", "some_isa", "subrole",
+                     "chain"):
+            clauses += [Rule(atom(form, *axiom), ())
+                        for axiom in getattr(self, form)]
 
-        C, D, D1, D2, Dp, E, R = (Var(n) for n in
-                                  ("C", "D", "D1", "D2", "Dp", "E", "R"))
+        C, D, D1, D2, Dp, E, R, S, T = (
+            Var(n) for n in ("C", "D", "D1", "D2", "Dp", "E", "R", "S", "T"))
         lit = lambda pred, *args: Literal(Atom(pred, tuple(args)))
         clauses += [
             # every concept subsumes itself
@@ -290,6 +295,15 @@ class Ontology:
             Rule(Atom("subs", (C, Const("bot"))),
                  (lit("link", C, R, D), lit("subs", D, Const("bot")))),
         ]
+        # CR7: a link through a role is one through every wider role
+        if self.subrole:
+            clauses.append(Rule(Atom("link", (C, S, E)), (
+                lit("link", C, R, E), lit("subrole", R, S))))
+        # CR8: two links end to end make a third
+        if self.chain:
+            clauses.append(Rule(Atom("link", (C, T, E)), (
+                lit("link", C, R, D), lit("link", D, S, E),
+                lit("chain", R, S, T))))
         return clauses
 
     def emit(self):
@@ -299,37 +313,61 @@ class Ontology:
     # -- classification -----------------------------------------------------
 
     def saturate(self):
-        """CR1-CR6 as an indexed worklist saturation -- the same calculus
+        """CR1-CR8 as an indexed worklist saturation -- the same calculus
         datalog() compiles, evaluated natively.  Returns {concept: set of
         subsumers, itself included}; "bot" in S(C) marks C unsatisfiable.
-        classify(fast=True) uses this; the tests hold it equal to the
-        compiled-Datalog path on every ontology they touch."""
+        The tests hold it equal to the compiled path."""
         concepts = set(self.concepts) | ({"bot"} if self.disjoint else set())
-        by_sub = defaultdict(list)
-        for a, b in self.isa1:
-            by_sub[a].append(b)
-        conj = defaultdict(list)
-        for a1, a2, b in (self.isa2
-                          + [(a, b, "bot") for a, b in self.disjoint]):
-            conj[a1].append((a2, b))
-            conj[a2].append((a1, b))
-        exist = defaultdict(list)
-        for a, r, b in self.isa_some:
-            exist[a].append((r, b))
-        some_isa = defaultdict(list)
-        for r, a, b in self.some_isa:
-            some_isa[(r, a)].append(b)
+
+        def index(pairs):
+            out = defaultdict(list)
+            for key, value in pairs:
+                out[key].append(value)
+            return out
+
+        by_sub, wider = index(self.isa1), index(self.subrole)
+        conj = index(pair for a, b, e in self.isa2 + [
+            (a, b, "bot") for a, b in self.disjoint]
+            for pair in ((a, (b, e)), (b, (a, e))))
+        exist = index((a, (r, b)) for a, r, b in self.isa_some)
+        some_isa = index(((r, a), b) for r, a, b in self.some_isa)
+        begins = index((r, (s, t)) for r, s, t in self.chain)
+        ends = index((s, (r, t)) for r, s, t in self.chain)
         S = {c: {c} for c in concepts}
-        links = defaultdict(set)
-        incoming = defaultdict(set)
+        links = defaultdict(set)        # (concept, role) -> targets
+        incoming = defaultdict(set)     # concept -> {(source, role)}
         work = [(c, c) for c in concepts]
+        joined = []                     # links not yet followed
 
         def add(c, d):
             if d not in S[c]:
                 S[c].add(d)
                 work.append((c, d))
 
-        while work:
+        def link(c, r, e):
+            if e not in links[c, r]:
+                links[c, r].add(e)
+                incoming[e].add((c, r))
+                joined.append((c, r, e))
+
+        while work or joined:
+            if joined:
+                c, r, e = joined.pop()
+                for dp in list(S[e]):
+                    for f in some_isa.get((r, dp), ()):
+                        add(c, f)
+                if "bot" in S[e]:
+                    add(c, "bot")
+                for s in wider.get(r, ()):
+                    link(c, s, e)
+                for s, t in begins.get(r, ()):
+                    for e2 in list(links.get((e, s), ())):
+                        link(c, t, e2)
+                for r0, t in ends.get(r, ()):
+                    for c0, r1 in list(incoming.get(c, ())):
+                        if r1 == r0:
+                            link(c0, t, e)
+                continue
             c, d = work.pop()
             for e in by_sub.get(d, ()):
                 add(c, e)
@@ -337,14 +375,7 @@ class Ontology:
                 if d2 in S[c]:
                     add(c, e)
             for r, e in exist.get(d, ()):
-                if (r, e) not in links[c]:
-                    links[c].add((r, e))
-                    incoming[e].add((c, r))
-                    for dp in list(S[e]):
-                        for f in some_isa.get((r, dp), ()):
-                            add(c, f)
-                    if "bot" in S[e]:
-                        add(c, "bot")
+                link(c, r, e)
             for c2, r in incoming.get(c, ()):
                 for f in some_isa.get((r, d), ()):
                     add(c2, f)
@@ -357,24 +388,19 @@ class Ontology:
 
     def classify(self, fast=False):
         """{named concept: set of named strict subsumers}."""
-        if self._supers is None and fast:
-            S = self.saturate()
-            self._unsat = {c for c in self.named if "bot" in S.get(c, ())}
-            self._supers = {c: {d for d in S[c]
-                                if d in self.named and d != c}
-                            for c in self.named if c not in self._unsat}
-            for c in self._unsat:
-                self._supers[c] = set()
         if self._supers is None:
-            engine = Engine(Program(self.datalog()))
-            engine.run()
-            self._supers = {c: set() for c in self.named}
-            self._unsat = {c for c, d in engine.rels["subs"]
-                           if d == "bot" and c in self.named}
-            for sub, sup in engine.rels["subs"]:
-                if (sub in self.named and sup in self.named and sub != sup
-                        and sub not in self._unsat):   # ⊥ sits below all
-                    self._supers[sub].add(sup)
+            if fast:
+                S = self.saturate()
+            else:
+                engine = Engine(Program(self.datalog()))
+                engine.run()
+                S = defaultdict(set)
+                for c, d in engine.rels["subs"]:
+                    S[c].add(d)
+            self._unsat = {c for c in self.named if "bot" in S[c]}
+            self._supers = {        # ⊥ sits below all, so say nothing of it
+                c: set() if c in self._unsat else (S[c] & self.named) - {c}
+                for c in self.named}
         return self._supers
 
     def unsatisfiable(self):

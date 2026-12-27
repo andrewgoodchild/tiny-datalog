@@ -126,9 +126,15 @@ be defended.
   Existential Restrictions*, IJCAI 2003.
 - F. Baader, S. Brandt and C. Lutz, *Pushing the EL Envelope*,
   IJCAI 2005.
+- F. Baader, C. Lutz and B. Suntisrivaraporn, *CEL — A Polynomial-time
+  Reasoner for Life Science Ontologies*, IJCAR 2006 — EL⁺, which is EL
+  with role hierarchies and chains.
+- SNOMED International, *SNOMED CT Logical Profile Specification*
+  (docs.snomed.org) — which parts of OWL 2 EL it uses.
 - T. Gruber, *A Translation Approach to Portable Ontology
   Specifications*, Knowledge Acquisition 1993 — "an explicit
   specification of a conceptualization".
+
 ## Lesson 13 — aggregation and lattices
 
 - Flix (Madsen, Yee and Lhoták, PLDI 2016) extends Datalog with

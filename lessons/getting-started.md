@@ -6,7 +6,7 @@ beyond Python 3.9+.
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog
 cd tiny-datalog
-python3 tests.py                     # 613 tests, should all pass
+python3 tests.py                     # 621 tests, should all pass
 python3 datalog.py programs/reachability.dl
 ```
 

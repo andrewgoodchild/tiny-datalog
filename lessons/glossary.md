@@ -319,9 +319,9 @@ your input data. Contrast **IDB**. *(Lesson 1)*
 
 **EL.** The description logic of conjunction and existential
 restriction, with polynomial-time subsumption. The tractable core
-underneath OWL 2 EL (this repository ships **EL⊥**, adding
-disjointness). **EL++** and **ELH** add role hierarchies and
-right identities. *(Lesson 12)*
+underneath OWL 2 EL. **EL⁺** adds **role hierarchies** and **role
+chains**, and this repository ships that with disjointness. **EL++**
+goes on to nominals and values. *(Lesson 12)*
 
 **Episode.** In lesson 24, one conversation the memory learned from. Each
 stated fact carries its episode id, so every derivation ends at the
@@ -669,8 +669,10 @@ match once. The restricted chase invents fewer nulls and terminates
 more often. *(Lesson 22)*
 
 **Role.** A binary relation in a description logic (`has_child`).
-A **role hierarchy** relates roles to each other; not supported here.
-*(Lesson 12)*
+A **role hierarchy** says that one role implies another. A **role
+chain** says that two in a row imply a third: the site of an injury, and
+what that site is part of. A chain that gives back its first role is a
+**right identity**. *(Lesson 12)*
 
 **Rule provenance.** **Why-provenance** with rules for tokens where
 base facts were: the minimal sets of rules sufficient to derive a

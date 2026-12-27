@@ -1,0 +1,27 @@
+% Lesson 12: an ontology that relates its roles to each other.
+%
+%   python3 subsumption.py programs/anatomy.dl
+%
+% subrole(R, S)   = whatever R links, S links too
+% chain(R, S, T)  = an R link and then an S link make a T link
+
+isa(femur, bone).
+isa(femur_head, some(part_of, femur)).
+isa(femur, some(part_of, leg)).
+
+% what is due to something is linked to it
+subrole(due_to, linked_to).
+
+% a part of a part is a part, and the site of an injury to a part is
+% also the whole
+chain(part_of, part_of, part_of).
+chain(site, part_of, site).
+
+define(fracture_of_bone,       and(fracture, some(site, bone))).
+define(fracture_of_femur,      and(fracture, some(site, femur))).
+define(fracture_of_femur_head, and(fracture, some(site, femur_head))).
+define(leg_injury,             and(injury, some(site, leg))).
+isa(fracture, injury).
+
+define(burn_due_to_fire,    and(burn, some(due_to, fire))).
+define(burn_linked_to_fire, and(burn, some(linked_to, fire))).

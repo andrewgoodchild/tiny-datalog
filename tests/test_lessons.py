@@ -452,6 +452,25 @@ class ExerciseTests(unittest.TestCase):
         self.assertEqual(ont.direct_subsumers()["grandmother"], {"mother"})
         self.assertIn(("dad", "father"), ont.equivalences())
 
+    def test_lesson12_amputations(self):
+        for role, found in ("site", True), ("removes", False):
+            ont = subsumption.load(load("anatomy.dl") + """
+                define(off_head, and(amputation, some(%s, femur_head))).
+                define(off_leg, and(amputation, some(%s, leg))).""" % (
+                    role, role))
+            self.assertEqual("off_leg" in ont.classify()["off_head"], found)
+            self.assertIn("fracture_of_femur",
+                          ont.classify()["fracture_of_femur_head"])
+
+    def test_lesson12_reflexive_part_of(self):
+        text = subsumption.load(load("anatomy.dl") + """
+            define(of_the_femur, some(part_of, femur)).""").emit()
+        fact = ("femur", "of_the_femur")
+        self.assertNotIn(fact, run_program(text).rels["subs"])
+        text += ("reflexive(part_of)."
+                 "link(C, R, C) :- concept(C), reflexive(R).")
+        self.assertIn(fact, run_program(text).rels["subs"])
+
     def test_lesson11_magic_bob_counts(self):
         m, _a = magic_query(parse(load("family.dl")),
                             query_atom("ancestor(bob, X)"))
@@ -657,7 +676,7 @@ class ProgramExpectationTests(unittest.TestCase):
     REFUSED = {
         "ancestors-forever.dl", "late-unsafe.dl", "lending-draft1.dl",
         "org-chart.dl",                                    # unsafe
-        "no-arithmetic.dl", "family-ontology.dl",          # not Datalog
+        "no-arithmetic.dl", "family-ontology.dl", "anatomy.dl",  # not Datalog
         "barber.dl", "cafe-paradox.dl", "colouring.dl",
         "eligibility-choice.dl", "eligibility-paradox.dl", "vouching.dl",
         "win.dl",                                # negation in a cycle

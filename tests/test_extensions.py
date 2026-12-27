@@ -2,6 +2,7 @@
 
 import os
 import re
+import random
 import subprocess
 import sys
 import tempfile
@@ -416,6 +417,75 @@ class SubsumptionTests(unittest.TestCase):
             subsumption.load("frame(man).")
         with self.assertRaisesRegex(DatalogError, "unknown ontology statement"):
             subsumption.load("likes(ann, bob).")      # two args, not disjoint
+
+    def test_a_role_hierarchy(self):
+        supers = subsumption.load("""
+            subrole(caused_by, linked_to). subrole(linked_to, near).
+            define(burn, some(caused_by, fire)).
+            define(related, some(linked_to, fire)).
+            define(close, some(near, fire)).""").classify()
+        self.assertEqual(supers["burn"], {"related", "close"})
+        self.assertEqual(supers["related"], {"close"})  # and not back
+        self.assertEqual(supers["close"], set())
+
+    def test_a_role_chain(self):
+        text = """
+            isa(head, some(part_of, femur)). isa(femur, some(part_of, leg)).
+            define(of_head, some(site, head)).
+            define(of_femur, some(site, femur)).
+            define(of_leg, some(site, leg))."""
+        self.assertEqual(subsumption.load(text).classify()["of_head"], set())
+        supers = subsumption.load(
+            text + "chain(site, part_of, site).").classify()
+        self.assertEqual(supers["of_head"], {"of_femur", "of_leg"})
+        self.assertEqual(supers["of_leg"], set())
+
+    def test_a_transitive_role_is_a_chain(self):
+        text = """
+            isa(a, some(r, b)). isa(b, some(r, c)). isa(c, some(r, d)).
+            define(reaches_d, some(r, d))."""
+        self.assertNotIn("reaches_d", subsumption.load(text).classify()["a"])
+        supers = subsumption.load(text + "chain(r, r, r).").classify()
+        self.assertIn("reaches_d", supers["a"])
+
+    def test_a_chain_to_the_impossible_is_impossible(self):
+        ont = subsumption.load("""
+            disjoint(x, y). isa(dead, x). isa(dead, y).
+            isa(a, some(r, b)). isa(b, some(r, dead)).
+            chain(r, r, s).""")
+        self.assertEqual(ont.unsatisfiable(), {"dead", "a", "b"})
+
+    def test_role_rules_only_where_there_is_something_to_read(self):
+        self.assertEqual(len([r for r in subsumption.load(self.ONT).datalog()
+                              if r.body]), 7)
+        for text, n in (("subrole(r, s).", 8), ("chain(r, s, t).", 8),
+                        ("subrole(r, s). chain(r, s, t).", 9)):
+            rules = [r for r in subsumption.load(text).datalog() if r.body]
+            self.assertEqual(len(rules), n)
+
+    def test_random_ontologies_both_ways(self):
+        """The worklist against the compiled rules."""
+        for seed in range(150):
+            rng = random.Random(seed)
+            c = lambda: rng.choice("abcdefg")
+            r = lambda: rng.choice("rst")
+            lines = []
+            for _ in range(rng.randrange(4, 14)):
+                lines.append(rng.choice((
+                    lambda: "isa(%s, %s)." % (c(), c()),
+                    lambda: "isa(%s, some(%s, %s))." % (c(), r(), c()),
+                    lambda: "isa(some(%s, %s), %s)." % (r(), c(), c()),
+                    lambda: "isa(and(%s, %s), %s)." % (c(), c(), c()),
+                    lambda: "define(%s, and(%s, some(%s, %s)))." % (
+                        c(), c(), r(), c()),
+                    lambda: "subrole(%s, %s)." % (r(), r()),
+                    lambda: "chain(%s, %s, %s)." % (r(), r(), r()),
+                    lambda: "disjoint(%s, %s)." % (c(), c())))())
+            text = " ".join(lines)
+            with self.subTest(text):
+                slow, fast = subsumption.load(text), subsumption.load(text)
+                self.assertEqual(slow.classify(), fast.classify(fast=True))
+                self.assertEqual(slow.unsatisfiable(), fast.unsatisfiable())
 
     def test_declared_roles_are_recorded(self):
         self.assertEqual(subsumption.load("role(keeps).").roles, {"keeps"})

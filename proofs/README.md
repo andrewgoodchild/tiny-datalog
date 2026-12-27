@@ -56,7 +56,7 @@ the lesson claims.
 | 9 | [Probability](Proofs/Probability.lean) | The best route is a lower bound; no formula gives "or"; witness sets are enough |
 | 10 | [Incremental](Proofs/Incremental.lean) | Insertion and delete-and-rederive end where recomputing would |
 | 11 | [HornClauses](Proofs/HornClauses.lean) | Resolution proves what bottom-up evaluation derives |
-| 12 | [Subsumption](Proofs/Subsumption.lean) | The seven rules find every subsumption and only those |
+| 12 | [Subsumption](Proofs/Subsumption.lean) | The nine rules find every subsumption and only those |
 | 13 | [Aggregation](Proofs/Aggregation.lean) | `min` is a stratified negation, and new facts can take answers away |
 | 14 | [Arithmetic](Proofs/Arithmetic.lean) | `X + 1` never finishes; with a limit it does |
 | 15 | [Tabling](Proofs/Tabling.lean) | When no work is left, every table is complete |

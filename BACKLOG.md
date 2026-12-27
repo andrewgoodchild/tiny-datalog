@@ -7,7 +7,7 @@ updating that lesson's argument as well as the code.
 
 ## Tooling
 
-Parked for now: the REPL and both debuggers below.
+Parked for now: the REPL and the step-through debugger.
 
 - **A REPL (interactive prompt).** The README lists it as a deliberate
   omission: "Run a file, or call it from Python." Nothing reads
@@ -16,50 +16,40 @@ Parked for now: the REPL and both debuggers below.
 - **A step-through debugger.** [Lesson 15](lessons/15-tabling.md)
   ("The other reason top-down survives") says that turning
   `tabling.py` into a stepper "is an exercise in attaching a prompt to
-  `_prove`." It shares most of its machinery with the REPL.
+  `_prove`." It shares most of its machinery with the REPL. On `slg.py`
+  it may be easier: suspended frames there are already plain data.
 - **Mutation testing in CI.** `benchmarks/mutate.py` takes hours for
   the whole package, so it runs by hand, not in CI. At 0.7.0 it caught
   91%; most survivors are equivalent mutants or CLI printing. Running
   it on just the modules a pull request touches would fit in CI.
+- **CI that survives a bad download.** The `proofs` job fetches the Lean
+  installer on every run, and went red once because the server answered
+  503. A retry, or a cached toolchain, would do.
 - **Indexes and join planning.** Every join is a nested loop and runs
   strictly left to right (README, [lesson 17](lessons/17-writing-rules.md)),
   except in the `sql` engine, where SQLite plans it (lesson 28), and in
   `generic`, which joins a variable at a time (lesson 29).
   This is also why the magic-sets timing in the README comes out the
-  way it does.
+  way it does. Lesson 30's repairs choose their own order from sampled
+  statistics, which the base engine could borrow.
 
 ## Proofs
 
-`proofs/` covers the algorithms, not the code, and its README lists the
-theorems left out and why. The nearest ones to add: Backward/Forward
-(lesson 10), termination under weak acyclicity (lesson 22), and the
-propagating variant of defeasible logic (lesson 18).
+- **Answers checked by a proved checker.** `proofs/` covers the
+  algorithms, not the code. A checker written and proved in Lean could
+  take a program and the answers a Python engine gave, and say whether
+  they are right: each fact follows from ones with a smaller stamp, and
+  no rule gives anything more. That would cover every engine at once, for
+  the runs it is shown. Tantow and colleagues did it for Nemo
+  ([references](lessons/references.md#proofs-in-lean)).
+- **More theorems.** The README in `proofs/` lists those left out and
+  why. The nearest: Backward/Forward (lesson 10), termination under weak
+  acyclicity (lesson 22), and the propagating variant of defeasible logic
+  (lesson 18).
 
 ## Tabling
 
-Done: `slg.py` (lesson 15) has suspend and resume, completion by
-stack, local scheduling (a group completes as soon as its own work is
-done), delay and simplify, and answer completion. It is checked
-against `semantics.py`'s well-founded model on random unstratified
-programs, and it is the fifth engine in `engines.py`
-(`datalog.py --engine slg`). Both tabled engines table aggregation,
-through an auxiliary table per aggregate rule, and `slg.py -s` adds
-subsumptive tabling, served from any more general table, complete or
-growing, through an index kept per pattern asked for.
-Both keep their tables between queries (a table space), keep them
-through a change to the facts by rebuilding only the tables that
-read it, stopping at one that comes out unchanged (`apply`, `-u`:
-incremental tabling, `tablespace.py`), eagerly or, with `--lazy`,
-only when a query reads a stale table, and check integrity
-constraints, each as one more query. Both run recursion through `min` and `max` by answer
-subsumption (`lattice.py`): a table keeps the best answer per group,
-for rules a monotonicity check accepts, predicates that recurse
-through each other included, and a pair of rules that splits one test
-into its two cases (the widest path's `min(B, W)`). Both explain their
-answers from the tables (`-e`, `explain()`): each answer records the
-clause and substitution of its first derivation, true or under a
-condition. `slg.py` simplifies by worklist, each pass linear. It has a
-higher line limit than the other modules' 500: 700.
+What is done is in [lesson 15](lessons/15-tabling.md).
 
 Tried and dropped: sending an answer to its consumers again when it
 turns from conditional to true. A `not` waits for its table to
@@ -90,9 +80,6 @@ Still open:
   cycle of `win` is dominated by resolving each call against every
   fact of its predicate (no index on facts, as in the bottom-up
   engines) and by `_closed_segment`'s scan of the stack.
-- **A step-through debugger** on `slg.py` (parked, with the REPL):
-  its suspended frames are already plain data, so stepping them may be
-  easier than on `tabling.py`'s generators.
 
 ## Negation, aggregation and constraints in the other engines
 
@@ -130,14 +117,26 @@ Still open:
 
 ## Description logic classifier
 
-From [lesson 12](lessons/12-kl-one-subsumption.md), what ships is EL⊥.
-Still missing:
+From [lesson 12](lessons/12-kl-one-subsumption.md), what ships is EL⁺
+with ⊥: conjunction, existentials, role hierarchies, role chains and
+disjointness.
 
-- ⊤ (a universal concept);
-- role hierarchies (`subrole(...)` is refused loudly), role chains and
-  right identities. ELH with right identities is what SNOMED CT needs,
-  and what ELK and Snorocket implement;
-- nominals and datatypes;
+**SNOMED CT.** Its
+[published specification](https://docs.snomed.org/snomed-ct-specifications/snomed-ct-logical-profile-specification/)
+needs two more features. The lesson says so, and does not claim to
+classify SNOMED CT.
+
+- **Roles that relate a thing to itself** (reflexive roles), so that "any
+  part of the femur" includes the femur. One more rule does it, and
+  exercise 7 writes it.
+- **Values**, such as the strength of a drug, and roles that hold them.
+
+Classifying SNOMED CT itself would also take a reader for its files, and
+finding out how `--fast` does on some 350,000 concepts.
+
+**Outside that specification**, and also missing:
+
+- ⊤ (a universal concept), and nominals;
 - an ABox: the classifier reasons about definitions, never about
   individuals.
 
@@ -211,24 +210,27 @@ From lessons [25](lessons/25-finding-rules.md),
 
 ## New terrain
 
-Where modern Datalog engines have gone that the course has not. The
-first would remove a limitation the course already admits.
+Where modern Datalog engines have gone that the course has not, or not
+all the way.
 
-- **Datalog with lattices** (Flix, Ascent, Datafun). Recursion through
-  monotone aggregates such as shortest path, or interval analysis over
-  a lattice, which stratified aggregation ([lesson 13](lessons/13-aggregation.md))
-  refuses. It is semirings ([lesson 8](lessons/08-semirings.md)) in the
+- **Datalog with lattices** (Flix, Ascent, Datafun). The tabled engines
+  recurse through `min` and `max` ([lesson 15](lessons/15-tabling.md)).
+  These systems do it for any lattice the user defines, such as intervals
+  or signs, and bottom-up, where stratified aggregation
+  ([lesson 13](lessons/13-aggregation.md)) refuses. It is semirings ([lesson 8](lessons/08-semirings.md)) in the
   form program analysis uses.
 - **Egglog: Datalog and e-graphs.** Datalog combined with equality
   saturation, for compiler optimisation and term rewriting. The most
   active new area.
 - **Differential and streaming Datalog** (Differential Dataflow, DBSP,
-  Feldera). Incremental maintenance with negation and aggregation, the
-  item under "Negation, aggregation and constraints" above, done as
-  dataflow over changes with weights.
-- **Compiling Datalog** (Soufflé). Rules turned into specialised code
-  instead of interpreted; a lesson could generate Python for each rule
-  and measure the difference.
+  Feldera). [Lesson 30](lessons/30-keeping-it-right.md) repairs answers
+  under negation and aggregation by asking what still supports them.
+  These never ask: they compile a program into one over changes with
+  weights, which suits changes that do not stop.
+- **Compiling Datalog** (Soufflé). The `sql` engine compiles rules to
+  SQL ([lesson 28](lessons/28-datalog-in-a-database.md)). Compiling them
+  to code of their own is the other way: a lesson could generate Python
+  for each rule and measure the difference.
 - **Neural and differentiable Datalog** (Scallop, DeepProbLog).
   Provenance semirings with gradients, next to lessons 8 and 9.
 - **Warded Datalog±** (Vadalog). The decidable frontier of the
