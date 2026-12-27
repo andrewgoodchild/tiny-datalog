@@ -228,6 +228,24 @@ the suite caught 91% of 3,322 such mutants. Most of the rest change
 nothing a user could observe, such as a counter's starting value or a
 default limit raised by one; the others are mainly CLI printing.
 
+### The theorems are proved in Lean
+
+Tests can show that an answer is right on the programs you tried. Some
+claims in this course are about every program there could be, and those
+are proved, in [Lean 4](https://lean-lang.org), a language whose compiler
+checks each step of a proof and rejects one with a gap. About 90 short
+theorems cover 27 of the lessons: every safe program finishes; every way
+of stratifying a program gives the same answers; semi-naive evaluation
+and magic sets lose nothing; delete-and-rederive ends where recomputing
+would; one query contains another exactly when there is a homomorphism
+between them. They use no library, and `cd proofs && lake build --wfail`
+checks them all in a few seconds once Lean is installed, as CI does on
+every push. Two limits are worth knowing. The proofs are about the
+algorithms, not the Python that carries them out, which is what the
+fuzzer and the other tests above are for. And not everything is proved:
+[proofs/](https://github.com/andrewgoodchild/tiny-datalog/blob/main/proofs/README.md)
+goes through it lesson by lesson, with what was left out and why.
+
 ## Learning Datalog
 
 `lessons/` is a complete course, no prior exposure assumed, every
@@ -287,12 +305,8 @@ engine:
   authority says this is absent.
 
 Each lesson that makes a claim worth proving has a paragraph, "Proving
-it", on how the proof goes and what makes it hard, or on why there is
-none. The full proofs, from "every stratification gives the same
-answers" to the correctness of magic sets and Generic Join, are written
-in Lean 4 and checked by CI:
-[proofs/](https://github.com/andrewgoodchild/tiny-datalog/blob/main/proofs/README.md) lists them. They
-are about the algorithms; the tests are about the code.
+it", on how the Lean proof goes and what makes it hard, or on why there
+is none.
 
 Every lesson ends with exercises, and every exercise has a worked answer
 in `exercises/` — runnable where the answer is a program, and executed
