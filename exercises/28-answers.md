@@ -97,9 +97,9 @@ true of.
 
 **6. A change that changes nothing.**
 
-It evaluates everything again and gets the same answers. The trigger
-fires on any update of the table, and all it records is that something
-happened.
+It compares the table with its copy, finds no difference, and leaves the
+answers alone. The trigger fires on any update of the table, and all it
+records is that something happened.
 
 `AFTER UPDATE OF package, needs` would skip this one. It fires when a
 listed column is *named in the statement's* `SET`, and that is not the
@@ -113,4 +113,4 @@ UPDATE t SET a = 5;     -- g changes; tr does not fire
 ```
 
 So you would have to know that no mapped column is generated. The
-wasted evaluation is the cheaper mistake.
+wasted look is the cheaper mistake.

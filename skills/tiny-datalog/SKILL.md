@@ -117,12 +117,13 @@ with the same head mean "or".
   pick the subset that fits (positive rules only).
 - **Data in a SQLite database:** leave it there. `python3 database.py
   rules.dl --db app.db --table 'pred=table(col, col)' -q ATOM` reads
-  the tables, keeps the rules and answers in the same file, and
-  evaluates again when the data has changed. `--sql pred` prints one
-  SQL query for a predicate. It adds tables and triggers to the file,
+  the tables, keeps the rules and answers in the same file, and repairs
+  the answers when the data has changed. `--enforce` makes it refuse a
+  change that breaks a constraint (exit status 3; `Refused` from
+  Python). `--sql pred` prints one SQL query for a predicate. It adds tables and triggers to the file,
   so ask before pointing it at a database you do not own. Rows with a
   NULL are left out, with a warning worth passing on. See
-  `lessons/28-datalog-in-a-database.md`.
+  `lessons/28-datalog-in-a-database.md` and `lessons/30-keeping-it-right.md`.
 - **A slow program:** `python3 database.py program.dl --work` prints the
   rows each join went through, busiest rule first. Many more rows than
   `found` is the join's fault; many more `found` than facts is the

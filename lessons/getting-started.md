@@ -6,7 +6,7 @@ beyond Python 3.9+.
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog
 cd tiny-datalog
-python3 tests.py                     # 578 tests, should all pass
+python3 tests.py                     # 613 tests, should all pass
 python3 datalog.py programs/reachability.dl
 ```
 
@@ -31,6 +31,9 @@ Everything lives in `tiny_datalog/`, in three tiers:
   four that work on the rules themselves (`foil.py` and `synthesis.py`
   find them, `diagnose.py` and `mutation.py` check them), and
   `database/`, which keeps facts and rules in a SQLite file.
+
+[The map of the code](../tiny_datalog/README.md) has a line on every
+module.
 
 The `.py` files at the repo root are three-line launchers so that every
 command in these lessons runs straight from a checkout. When a lesson
@@ -205,6 +208,7 @@ and the lesson that builds the machinery:
 | My data is in a database. Can the rules go to it? | `python3 database.py programs/packages.dl --load programs/packages.sql --table 'depends=dependencies(package, needs)' --table 'runs=services(name, package)' --table 'advisory=advisories(id, package, severity)'` | [28](28-datalog-in-a-database.md) |
 | What SQL would this predicate be? | `python3 database.py programs/even-odd.dl --sql even` | [28](28-datalog-in-a-database.md) |
 | Why is this rule slow? | `python3 database.py programs/triangles.dl --work` | [29](29-making-it-fast.md) |
+| Can the database refuse a change that breaks a rule? | `python3 database.py exercises/30-answers.dl --enforce -u 'depends(tls, shop).'` | [30](30-keeping-it-right.md) |
 
 Provenance, in full:
 
@@ -236,9 +240,10 @@ a given purpose.
 | get at the theory | 8 (semirings), 11 (Horn clauses), 16 (containment), 19 (the neighbours) |
 | see it proved, not only argued | the *Proving it* paragraph near the end of most lessons, and [proofs/](../proofs/README.md) |
 | see where it meets machine learning | 8, 9 (probabilistic) |
-| keep answers fresh as data changes | 10 (incremental), 28 (in a database) |
+| keep answers fresh as data changes | 10 (incremental), 28, then 30 (in a database) |
 | run rules over data in a database | 2, 4, then 28 (Datalog in a database) |
 | make slow rules fast | 2, 7, 28, then 29 (joins) |
+| have a database refuse what breaks a rule | 3, 17, 28, then 30 (constraints at commit) |
 | reason about definitions, not data | 12 (subsumption) |
 | decide who may do what | 4, 17, then 20 (authorization) |
 | analyse code | 2, 3, 7, then 21 (program analysis) |
@@ -280,6 +285,7 @@ a given purpose.
 27. [Validating rules: which rule is wrong, and would anyone notice](27-validating-rules.md)
 28. [Datalog in a database: take the rules to the data](28-datalog-in-a-database.md)
 29. [Making it fast: count what a join goes through](29-making-it-fast.md)
+30. [Keeping it right: repair the answers, refuse the change](30-keeping-it-right.md)
 
 Five groupings worth knowing about, because each is a single idea told
 across several lessons: **3, 6 and 13** share one thesis (finish a

@@ -1,0 +1,19 @@
+% Lesson 30, exercise 4: constraints a database could enforce, and one it
+% could not.  To enforce them from the start:
+%
+%   python3 database.py exercises/30-answers.dl --db /tmp/keys.db --enforce
+
+% a key: a service runs one package
+:- runs(S, P), runs(S, Q), P != Q.
+
+% a foreign key: what a service runs is a package somebody listed
+listed(P) :- package(P).
+:- runs(_, P), not listed(P).
+
+% and what no CREATE TABLE can say
+uses(P, L) :- depends(P, L).
+uses(P, L) :- uses(P, M), depends(M, L).
+:- uses(P, P).
+
+package(shop). package(reports). package(tls).
+depends(shop, tls).

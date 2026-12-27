@@ -145,11 +145,14 @@ class Evaluator:
                         growing.add(r.pred)
                     if r.part == "delta":
                         deltas_of[r.pred] = True
+        return self.index_list(searches, growing) + [
+            (pred, ("stamp",)) for pred in deltas_of]
+
+    def index_list(self, searches, growing):
         return [(pred, tuple("c%d" % (i + 1) for i in order)
                  + ("stamp",) * (pred in growing))
                 for pred, found in searches.items()
-                for order in fewest_orders(found, self.program.arity[pred])
-                ] + [(pred, ("stamp",)) for pred in deltas_of]
+                for order in fewest_orders(found, self.program.arity[pred])]
 
     @staticmethod
     def index_sql(pred, cols):
@@ -159,14 +162,18 @@ class Evaluator:
             if "$" in table else "%s_%s" % (table, "_".join(cols)),
             table, ", ".join(cols))
 
-    @staticmethod
-    def insert_sql(p, lit):
+    def insert_sql(self, p, lit):
         """The statement that runs a plan for one round."""
+        return "INSERT OR IGNORE INTO %s\n%s" % (
+            table_of(p.rule.head.pred), self.select_sql(p, lit))
+
+    @staticmethod
+    def select_sql(p, lit, **how):
+        """The facts a plan derives, stamped :now."""
         agg = aggregate_of(p.rule.head)
         head = p.rule.head
-        into = "INSERT OR IGNORE INTO %s\n" % table_of(head.pred)
         if not agg:
-            return into + p.select(lit, ", :now")
+            return p.select(lit, ", :now", **how)
         # group the distinct solutions by the head's other arguments
         idx, func, var = agg
         keys = [None if t is None else p.variable(head.args[i].name)
@@ -175,9 +182,9 @@ class Evaluator:
         fold = "datalog_%s(%s)" % (func, p.variable(var.name))
         group = [k for k, a in zip(keys, head.args)
                  if k is not None and not isinstance(a, Const)]
-        return "%sSELECT %s, :now\nFROM (%s)\nGROUP BY %s" % (
-            into, ", ".join(fold if k is None else k for k in keys),
-            p.solutions(lit).replace("\n", "\n      "),
+        return "SELECT %s, :now\nFROM (%s)\nGROUP BY %s" % (
+            ", ".join(fold if k is None else k for k in keys),
+            p.solutions(lit, **how).replace("\n", "\n      "),
             ", ".join(group) or "NULL")
 
     def statements(self):
@@ -264,38 +271,27 @@ class Evaluator:
         stat["iterations"].append({p: n for p, n in added.items() if n})
         return stat["iterations"][-1]
 
-    def check(self, p):
+    def params(self):
+        return Params(now=self.now)
+
+    def check(self, p, **how):
         """Raise what the evaluator would raise for a comparison that
         orders a number against a string."""
         for k, (op, _l, _r) in enumerate(p.compare):
             if op in ORDERINGS:
-                lit = Params(now=self.now)
-                for a, b in self.db.execute(p.mixed(k, lit), lit):
+                lit = self.params()
+                for a, b in self.db.execute(p.mixed(k, lit, **how), lit):
                     compare(op, a, b)
 
     def _execute(self, rule, sql, params):
         """Run one rule's statement.  The aggregates in it are
         datalog.py's own _fold, so they sum, compare and complain
         exactly as every other engine does."""
-        agg = aggregate_of(rule.head)
-        if agg:
-            func, outer = agg[1], self
+        if aggregate_of(rule.head):
+            self._define(rule, "datalog_" + aggregate_of(rule.head)[1])
+        return self._run(sql, params)
 
-            class Fold:
-                def __init__(self):
-                    self.values = []
-
-                def step(self, value):
-                    self.values.append(value)
-
-                def finalize(self):
-                    try:
-                        return check_storable(
-                            _fold(func, self.values, rule), str(rule))
-                    except DatalogError as exc:
-                        outer._error = exc      # SQLite drops the message
-                        raise
-            self.db.create_aggregate("datalog_" + func, 1, Fold)
+    def _run(self, sql, params):
         try:
             return self.db.execute(sql, params)
         except sqlite3.Error:
@@ -303,6 +299,26 @@ class Evaluator:
             if error:
                 raise error
             raise
+
+    def _define(self, rule, name):
+        """Give SQLite one rule's aggregate as a function."""
+        func, outer = aggregate_of(rule.head)[1], self
+
+        class Fold:
+            def __init__(self):
+                self.values = []
+
+            def step(self, value):
+                self.values.append(value)
+
+            def finalize(self):
+                try:
+                    return check_storable(
+                        _fold(func, self.values, rule), str(rule))
+                except DatalogError as exc:
+                    outer._error = exc      # SQLite drops the message
+                    raise
+        self.db.create_aggregate(name, 1, Fold)
 
     def counterexamples(self):
         """The violated constraints, in Engine._counterexamples' form."""

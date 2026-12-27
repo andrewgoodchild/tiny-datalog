@@ -208,7 +208,8 @@ Negation (and, for the same reason, lesson 13's aggregation). Deleting
 a fact can *create* derivations through `not`, and insertions can
 retract them — maintenance under stratified negation needs
 per-stratum bookkeeping this teaching module omits. It rejects such
-programs rather than getting them quietly wrong.
+programs rather than getting them quietly wrong. Lesson 30 does the
+bookkeeping, for answers kept in a database.
 
 
 ## Under the hood: one delta, three algorithms
@@ -231,7 +232,7 @@ The trick is that over-deletion goes too far on purpose. It removes
 everything that has *any* derivation through a deleted fact, so a fact
 that is left had no derivation touching one, and its old derivation
 still stands, whole ([`survivor`](../proofs/Proofs/Incremental.lean)).
-Remove less than that and the argument breaks. Backward/Forward is not
+Remove less than that and the argument breaks (lesson 30 finds another). Backward/Forward is not
 proved. Its correctness lies in the bookkeeping of a search that has to
 stop on cycles, which is much more work to set down than the idea is
 worth here; the tests compare it with recomputation instead.

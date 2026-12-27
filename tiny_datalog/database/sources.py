@@ -110,26 +110,59 @@ class Sources:
             self.db.execute("INSERT OR IGNORE INTO %s SELECT *, %d FROM (%s)"
                             % (table_of(pred), stamp,
                                source_sql(table, names)))
-            self._check(pred, table, names)
-            if self._watchable(table):
-                for event, name in self._triggers(pred).items():
-                    self.db.execute(
-                        "CREATE TRIGGER IF NOT EXISTS %s AFTER %s ON %s "
-                        "BEGIN UPDATE datalog_meta SET value = 1 WHERE "
-                        "key = 'stale' AND value = 0; END"
-                        % (name, event, quoted(table)))
+            self._check(pred, table, names, stamp)
+            self._watch(pred, table)
 
-    def _check(self, pred, table, names):
+    def compare(self, new, gone, stated):
+        """Bring the copies up to date, and mark by its stamp every fact
+        that came or went.  This reads each source from end to end, but
+        only what differs costs anything after that.
+
+        Could the triggers not say which rows changed?  Not reliably:
+        INSERT OR REPLACE deletes the row it replaces without firing a
+        DELETE trigger.  And a row that went may have a twin that still
+        states the same fact, which takes a look at the table to know."""
+        for pred, (table, names) in self.all().items():
+            into, cols = table_of(pred), ", ".join(columns(len(names)))
+            rows = source_sql(table, names)
+            self.db.execute(
+                "UPDATE %s SET stamp = ? WHERE stamp = -1 AND (%s) NOT IN "
+                "(%s)" % (into, cols, rows), (gone,))
+            for fact in stated:         # the rules' text states it still
+                if fact.head.pred == pred:
+                    self.db.execute(
+                        "UPDATE %s SET stamp = -1 WHERE stamp = ? AND (%s) "
+                        "= (%s)" % (into, cols, ", ".join("?" * len(names))),
+                        (gone,) + tuple(a.value for a in fact.head.args))
+            self.db.execute(
+                "INSERT INTO %s SELECT *, ? FROM (%s) WHERE true "
+                "ON CONFLICT DO UPDATE SET stamp = -1 WHERE stamp > 0 "
+                "AND stamp < excluded.stamp" % (into, rows), (new,))
+            self._check(pred, table, names, new)
+            self._watch(pred, table)
+
+    def _watch(self, pred, table):
+        if self._watchable(table):
+            for event, name in self._triggers(pred).items():
+                self.db.execute(
+                    "CREATE TRIGGER IF NOT EXISTS %s AFTER %s ON %s "
+                    "BEGIN UPDATE datalog_meta SET value = 1 WHERE "
+                    "key = 'stale' AND value = 0; END"
+                    % (name, event, quoted(table)))
+
+    def _check(self, pred, table, names, stamp):
         """Hold copied values to the rules every other fact obeys.  SQL
         picks out the few that need a look: blobs, infinities, and text
         that is not plain ASCII or has both kinds of quote."""
         for col, name in zip(columns(len(names)), names):
             for value, in self.db.execute(
-                    "SELECT {0} FROM {1} WHERE typeof({0}) = 'blob' OR {0} "
+                    "SELECT {0} FROM {1} WHERE stamp = ? AND ("
+                    "typeof({0}) = 'blob' OR {0} "
                     "IN (9e999, -9e999) OR (typeof({0}) = 'text' AND ("
                     "length({0}) <> length(CAST({0} AS BLOB)) OR "
                     "{0} GLOB '*[^ -~]*' OR (instr({0}, '\"') AND "
-                    "instr({0}, ''''))))".format(col, table_of(pred))):
+                    "instr({0}, '''')))))".format(col, table_of(pred)),
+                    (stamp,)):
                 where = "column %s of table %s" % (name, table)
                 if not isinstance(value, str):
                     raise DatalogError("%s holds %r, which is not a string "

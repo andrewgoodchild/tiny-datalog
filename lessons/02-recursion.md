@@ -20,7 +20,8 @@ edge plus a length-1 path), and so on, until a round adds nothing new.
 
 Termination is guaranteed: no rule can invent new constants, so there are
 finitely many possible facts, and the fact set only grows. Every Datalog
-program terminates. This is the deep trade against Prolog and general
+program terminates. (With `not` or an aggregate it does so a stratum at a
+time: lesson 3.) This is the deep trade against Prolog and general
 logic programming, bought by banning function symbols.
 
 ## Watching it run
@@ -355,13 +356,14 @@ knows the same facts as naive after every round
 ([`semi_is_naive`](../proofs/Proofs/SemiNaive.lean)); the trick is to
 argue backwards, because if everything a rule used were older than the
 last round, naive evaluation would have found its conclusion a round
-ago, and it would not be new. And every safe program finishes
+ago, and it would not be new. And every safe program of rules like
+these, with no `not`, comparison or aggregate, finishes
 ([`datalog_terminates`](../proofs/Proofs/Fixpoint.lean)): by lesson 1's
 theorem only the program's own constants can turn up, so the possible
 facts are finitely many, and each round either adds one of them or is
 the last. That takes one sentence to say and most of a file to prove,
 because "finitely many" has to become an actual list and "adds one" an
-actual count.
+actual count. Lesson 3 has the theorem for the rest of the language.
 
 ## Exercises
 

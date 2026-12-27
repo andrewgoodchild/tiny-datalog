@@ -424,4 +424,5 @@ Datalog. The engine's own `--work` counts are the evidence offered here.
    different sizes. The rule is cyclic and the data is skewed. Why does
    `generic` not run away with it this time?
 
-Back to [the index](getting-started.md).
+Next: [Keeping it right](30-keeping-it-right.md) — repairing the stored
+answers after a change, and refusing the change that breaks a rule.

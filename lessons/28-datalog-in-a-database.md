@@ -283,14 +283,9 @@ The other application carries on. It replaces a library:
 ```
 $ sqlite3 /tmp/packages.db "UPDATE dependencies SET needs = 'bignum2' WHERE package = 'tls'"
 $ python3 database.py --db /tmp/packages.db --trace -q 'exposed(S, A)' -e 'exposed(storefront, adv_7)'
-stratum 1 (affected, exposed, uses):
-  round 1: +9 uses
-  round 2: +1 exposed, +6 uses
-  round 3: +1 affected, +2 uses
-  round 4: no new facts
-stratum 2 (clear, open_issues):
-  round 1: +2 clear, +1 open_issues
-  round 2: no new facts
+the stored answers were repaired:
+  stratum 1 (affected, exposed, uses): 5 new, 7 gone
+  stratum 2 (clear, open_issues): 1 new, 1 gone
 
 ?- exposed(S, A)
    exposed(dashboard, adv_9).
@@ -305,8 +300,8 @@ stratum 2 (clear, open_issues):
 The storefront is clear, and nobody told Datalog anything. `--table`
 had left three small **triggers** on `dependencies`, one each for
 insert, update and delete, which set a flag. SQLite runs them whoever
-does the writing. The next question found the flag set and evaluated
-again. Ask once more and it does not:
+does the writing. The next question found the flag set and brought the
+answers up to date first. Ask once more and it need not:
 
 ```
 $ python3 database.py --db /tmp/packages.db --trace -q 'clear(S)'
@@ -317,10 +312,13 @@ nothing has changed: the stored answers are current
    (2 answers)
 ```
 
-"Evaluated again" means from the start. It is the simplest strategy
-that is right, and it costs the same whether one row changed or all of
-them. Lesson 10 is about doing better, and joining the two is its own
-piece of work. (Feldera is a whole company built on it.)
+The simplest strategy that is right would be to evaluate again from the
+start, and that is what new rules get. A new fact gets a repair, which
+touches only the answers that depend on it: 14 of them here. Lesson 10
+does that for rules without `not`. [Lesson 30](30-keeping-it-right.md)
+does it for all of them, in SQL, and until then you can take it that the
+answers are the same ones. (Feldera is a whole company built on the
+subject.)
 
 You can also store facts of your own next to the mapped ones. The
 violated constraint wanted a severe advisory *accepted* by somebody,
@@ -373,6 +371,8 @@ with Database("packages.db") as db:             # rules and data, as saved
         if db.violations():
             raise ValueError("not like this")   # and nothing happened
 ```
+
+(Lesson 30 has a switch that makes the last two lines unnecessary.)
 
 `Database(path, rules)` replaces the rules, `use_table` is `--table`,
 `sql(pred)` is `--sql`, and `connection` is the underlying `sqlite3`
@@ -445,8 +445,8 @@ so that a sum of strings fails in the same words everywhere.
 `view.py` is the single query, with the fusing of mutual recursion in
 `_group`.
 
-`store.py` is `Database`, with the triggers in `sources.py` and the
-proof steps in `why.py`.
+`store.py` is `Database`, with its questions in `questions.py`, the
+triggers in `sources.py` and the proof steps in `why.py`.
 
 Writing it found two flaws in the older engines, both about sets
 having no order. A sum of floats depends on the order of adding, so
@@ -457,10 +457,10 @@ always reports the smallest.
 
 ## What it does not do
 
-**It does not enforce constraints.** A violated one is reported, as
-everywhere in this course, and the change that caused it stands. A
-database would refuse the commit. The Python example above shows how
-to do so by hand.
+**It does not enforce constraints,** unless asked. A violated one is
+reported, as everywhere in this course, and the change that caused it
+stands. A database would refuse the commit. The Python example above
+shows how to do so by hand, and lesson 30 how to have it done.
 
 **It leaves the join order to SQLite,** which picks one from the
 indexes and statistics it is given. When the order is wrong the

@@ -46,8 +46,8 @@ the lesson claims.
 | Lesson | File | In a sentence |
 |---|---|---|
 | 1 | [SafeRules](Proofs/SafeRules.lean) | A safe program makes no new values |
-| 2 | [Fixpoint](Proofs/Fixpoint.lean), [SemiNaive](Proofs/SemiNaive.lean) | The rounds find the least model, semi-naive loses nothing, and every safe program finishes |
-| 3 | [Negation](Proofs/Negation.lean) | Every stratification gives the same answers |
+| 2 | [Fixpoint](Proofs/Fixpoint.lean), [SemiNaive](Proofs/SemiNaive.lean) | The rounds find the least model, semi-naive loses nothing, and rules without `not` finish |
+| 3 | [Negation](Proofs/Negation.lean), [Strata](Proofs/Strata.lean) | Every stratification gives the same answers, and every stratified program finishes |
 | 4 | [OpenWorld](Proofs/OpenWorld.lean) | Derived means true in every model; not derived means the rules are silent |
 | 5 | [StableModels](Proofs/StableModels.lean) | A program with no stable model, one with two, and the well-founded model inside them all |
 | 6 | [ForAll](Proofs/ForAll.lean) | "No counterexample" gives the largest subtype relation |
@@ -72,6 +72,7 @@ the lesson claims.
 | 27 | [Diagnosis](Proofs/Diagnosis.lean) | Under a wrong answer there is a wrong rule |
 | 28 | [OneQuery](Proofs/OneQuery.lean) | Linear and non-linear `path` agree, and a shortcut that loses facts |
 | 29 | [GenericJoin](Proofs/GenericJoin.lean) | Joining a variable at a time finds exactly the solutions |
+| 30 | [Repair](Proofs/Repair.lean) | Keep what has older support, carry on, and the answers are right |
 
 Lessons 0, 19 and 24 have no file. They tell the history, compare
 neighbours, and put earlier lessons to work, and claim nothing new that a
@@ -85,6 +86,15 @@ the rewriting proved in `MagicSets.lean`. A slip in the code is for the
 test suite to find, by running every engine against the others on random
 programs. The two answer different questions: could the method be wrong,
 and did we write it down right?
+
+**What "every program finishes" takes for granted.**
+`stratified_terminates` covers `not`, comparisons and aggregates, as the
+engine evaluates them: a stratum at a time, with each `not` answered from
+the finished ones below, and an aggregate giving one fact for each group.
+That the engine does so is for the tests. The theorem does not reach the
+extensions that leave the language: `min` and `max` through recursion
+(15), function symbols (11), invented values (22). For the last two it
+would be false.
 
 **Some theorems in the lessons**, each for a reason its lesson gives:
 

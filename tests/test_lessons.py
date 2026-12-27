@@ -74,8 +74,11 @@ class LessonOutputTests(unittest.TestCase):
     def test_lessons_10_to_19(self):
         self.check("lessons/1*.md", 40)
 
-    def test_lessons_20_and_up(self):
+    def test_lessons_20_to_29(self):
         self.check("lessons/2*.md", 20)
+
+    def test_lessons_30_and_up(self):
+        self.check("lessons/3*.md", 6)
 
     def test_readme_and_getting_started(self):
         self.check("README.md", 1)
@@ -180,7 +183,8 @@ class RepositoryClaimTests(unittest.TestCase):
                   "database/indexes.py", "database/work.py",
                   "database/view.py", "database/store.py",
                   "database/sources.py", "database/why.py",
-                  "database/cli.py"]
+                  "database/cli.py", "database/questions.py",
+                  "database/repair.py"]
 
     # slg.py is allowed more: SLG is tabling plus a scheduler, local
     # completion and tabled aggregation (lesson 15)

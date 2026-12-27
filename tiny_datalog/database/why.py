@@ -14,14 +14,15 @@ from __future__ import annotations
 
 from tiny_datalog.core import Const, aggregate_of, format_fact, match, sort_key
 from tiny_datalog.datalog import Engine, Step, _fold, rule_step
-from tiny_datalog.database.plan import Params, Val, plan, table_of
+from tiny_datalog.database.plan import Params, Val, peers, plan, table_of
 
 
 def step(db, program, stamp, pred, tup):
     """One Step of a proof, the same one datalog.py's --explain picks.
-    The body solution asked for uses only facts older than this one.
-    The fact's first derivation is such a solution, so the search
-    succeeds, and as stamps only fall it cannot go round in a circle."""
+    The body solution asked for uses facts of earlier strata, or facts
+    older than this one.  The fact's first derivation is such a
+    solution, so the search succeeds, and as it only ever goes down a
+    stratum or back in time, it cannot go round in a circle."""
     if stamp <= 0:
         return Step(pred, tup)          # stated
     for rule in program.rules:
@@ -36,10 +37,12 @@ def step(db, program, stamp, pred, tup):
         if seed is None:
             continue
         lit = Params(stamp=stamp)
-        p = plan(rule)
+        p = plan(rule, peers(program, rule))
         p.joins += [(p.binding[v], Val(c)) for v, c in seed.items()]
-        sql = p.solutions(lit)
+        sql = p.solutions(lit, stamps={})
         for r in p.reads:
+            if r.part == "all":
+                continue
             sql += "\n%s +%s.stamp < :stamp" % (
                 "  AND" if "\nWHERE" in sql else "WHERE", r.alias)
         if p.binding:
