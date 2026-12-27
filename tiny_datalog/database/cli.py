@@ -21,6 +21,7 @@ from tiny_datalog.core import (
 from tiny_datalog.datalog import _print_answers, _print_violations
 from tiny_datalog.database.evaluate import sql_errors
 from tiny_datalog.database.store import Database
+from tiny_datalog.database.work import report
 
 _TABLE = re.compile(r"\s*(\w+)\s*=\s*([^()]+?)\s*\(([^()]*)\)\s*")
 
@@ -76,6 +77,9 @@ def main(argv=None):
                          "computed again")
     ap.add_argument("--statements", action="store_true",
                     help="print the SQL each round runs, and stop")
+    ap.add_argument("--work", action="store_true",
+                    help="print the rows each step of each rule's join went "
+                         "through, the busiest rule first, and stop")
     ap.add_argument("--sql", metavar="PRED",
                     help="print one SQL query for a whole predicate, and "
                          "stop")
@@ -99,6 +103,10 @@ def main(argv=None):
             db.apply(script)
         if args.statements:
             print(";\n\n".join(db.statements()) + ";")
+            return 0
+        if args.work:
+            print("\n".join(report(db.work(), lambda pred:
+                                   len(db.relation(pred)))).rstrip())
             return 0
         if args.sql:
             print(db.sql(args.sql) + ";")

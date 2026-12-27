@@ -23,7 +23,8 @@ Parked for now: the REPL and both debuggers below.
   it on just the modules a pull request touches would fit in CI.
 - **Indexes and join planning.** Every join is a nested loop and runs
   strictly left to right (README, [lesson 17](lessons/17-writing-rules.md)),
-  except in the `sql` engine, where SQLite plans it (lesson 28).
+  except in the `sql` engine, where SQLite plans it (lesson 28), and in
+  `generic`, which joins a variable at a time (lesson 29).
   This is also why the magic-sets timing in the README comes out the
   way it does.
 
@@ -134,19 +135,22 @@ Still missing:
 
 ## Datalog in a database
 
-From [lesson 28](lessons/28-datalog-in-a-database.md). The first two are
-the lessons that would follow it.
+From [lesson 28](lessons/28-datalog-in-a-database.md) and
+[lesson 29](lessons/29-making-it-fast.md). The first is the lesson that
+would follow them.
 
-- **Making it fast.** `lookups()` in `plan.py` picks indexes by a
-  simple rule, one per set of columns; Soufflé computes the fewest that
-  cover every lookup. Nothing checks or overrides SQLite's join order.
-  Triangle queries want a worst-case optimal join, which SQLite does
-  not have.
 - **Keeping it right.** A violated constraint is reported, not refused:
   `Database.transaction()` could check them before it commits. And a
   change re-evaluates everything, where lesson 10's algorithms would
   repair only what it touches. The stamps are there; the support
   counting or delete-and-rederive in SQL is not.
+- **Planning inside the recursion.** A rule gets one join order, chosen
+  before the first round, though round 2 and round 200 may want
+  different ones. RecStep plans again every round; FlowLog picks an
+  order that is never very bad.
+- **One engine that chooses.** `sql` joins two relations at a time and
+  `generic` one variable at a time, and nothing picks between them rule
+  by rule, as Umbra does, or blends them, as Free Join does.
 - **Goal-directed questions.** `Database` keeps every answer. Running
   the magic-sets rewriting through `evaluate.py` would answer one
   question without the rest.
@@ -198,14 +202,8 @@ From lessons [25](lessons/25-finding-rules.md),
 ## New terrain
 
 Where modern Datalog engines have gone that the course has not. The
-first two would each remove a limitation the course already admits.
+first would remove a limitation the course already admits.
 
-- **Worst-case optimal joins** (Leapfrog Triejoin, Generic Join). Any
-  plan of pairwise joins can be asymptotically worse than optimal on a
-  cyclic query such as a triangle; these join every relation at once,
-  one variable at a time. LogicBlox and RelationalAI are built on them.
-  This is the answer to the nested-loop joins under "Tooling", and a
-  small version fits in a few hundred lines.
 - **Datalog with lattices** (Flix, Ascent, Datafun). Recursion through
   monotone aggregates such as shortest path, or interval analysis over
   a lattice, which stratified aggregation ([lesson 13](lessons/13-aggregation.md))

@@ -32,7 +32,7 @@ arguments are the implicit GROUP BY. *(Lesson 13)*
 **AGM bound.** The tight limit (Atserias–Grohe–Marx) on how large a
 conjunctive query's output can be given its relation sizes. Pairwise
 join plans can exceed it asymptotically on intermediate results;
-**worst-case optimal joins** cannot. *(Lesson 7)*
+**worst-case optimal joins** cannot. *(Lessons 7, 29)*
 
 **Algorithmic debugging.** Shapiro's method (1982) for finding the
 rule at fault from a wrong or missing answer, by asking an **oracle**
@@ -233,6 +233,10 @@ a constraint on what the solver may propose next. Only as good as the
 constraint a failure yields; in `synthesis.py` it comes from
 provenance. *(Lesson 26)*
 
+**Covering index.** An index holding every column a query needs, so
+that finding an entry answers the question without a second search in
+the table. *(Lesson 29)*
+
 **Covering loop.** The outer loop of **FOIL**: learn one rule, set
 aside the positive examples it covers, and repeat until none are left.
 Each rule must exclude every negative example and need only cover some
@@ -404,6 +408,11 @@ a constraint means failing to be an instance at all. *(Lesson 19)*
 rule whose negated atoms are in S and strip the remaining negations.
 What is left is negation-free; M is a **stable model** iff the reduct's
 least model is exactly M. *(Lesson 5)*
+
+**Generic Join.** The **worst-case optimal join** of `genericjoin.py`:
+take the variables one at a time, and for each go through the literal
+with the fewest candidate values, looking each up in the others.
+*(Lesson 29)*
 
 **Greatest fixpoint.** The largest set a monotone operator maps to
 itself, dual to the least fixpoint of Lesson 2. Obtainable in
@@ -689,6 +698,10 @@ flow through a rule body, determining the adornments magic sets
 generates. Here it is simply left to right, matching the evaluator.
 *(Lesson 7)*
 
+**Skew.** A few values being far more common than the rest, like the
+hub of a graph. With a cycle in the rule, it is what makes two-way
+joins go through far more than the answer. *(Lesson 29)*
+
 **SLD resolution.** The top-down proof procedure of Prolog: unify the
 goal with a rule head, then prove the body. Tuple-at-a-time, and
 vulnerable to left recursion. **SLG** adds tabling. *(Lessons 11, 15)*
@@ -797,6 +810,10 @@ all, and that others see only when it is finished. *(Lesson 28)*
 **Transaction time.** When a fact was recorded, as opposed to when it
 was true (**valid time**). See **Bitemporal**. *(Lesson 23)*
 
+**Trie.** A relation stored as a tree with a level per argument, here
+nested dicts, so that fixing the first arguments leaves the matching
+rest already grouped. *(Lesson 29)*
+
 **Trigger.** A statement a database runs by itself when a table
 changes, whoever changed it. *(Lesson 28)*
 
@@ -869,16 +886,12 @@ at least one must be switched on, justified by monotonicity.
 **Witness.** A minimal set of base facts sufficient to derive a
 conclusion; why-provenance returns the set of them. *(Lesson 8)*
 
-**Worst-case optimal join.** A join algorithm (leapfrog triejoin is
-the widely implemented one) whose running time is bounded by the AGM
-bound — the largest the *answer* could be — rather than by the size of
-any intermediate. The cure for the half of the performance story magic
-sets does not touch. *(Lesson 7)*
-
-**Worst-case optimal join.** Joining all the relations at once, one
-variable at a time, so that no intermediate result is larger than the
-answer could be. It beats any order of two-way joins on cyclic queries
-such as the triangle. *(Lesson 28)*
+**Worst-case optimal join.** A join algorithm whose running time is
+bounded by the **AGM bound**, the largest the *answer* could be, rather
+than by the size of any intermediate result. Joining all the relations
+at once, one variable at a time, achieves it (**Generic Join**,
+Leapfrog Triejoin); no single order of two-way joins does, on a cyclic
+query such as the triangle. *(Lessons 7, 29)*
 
 **Z-set.** A collection where each fact carries a signed integer
 multiplicity: +1 is an insertion, −1 a deletion, and a change is data

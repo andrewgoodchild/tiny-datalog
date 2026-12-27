@@ -1,0 +1,67 @@
+% Triangles through a hub (lesson 29).  Sixty spokes, s1 to s60, sit in a
+% ring: each has an edge to the next, one to the hub and one from it.
+% That is 180 edges, a third of which lead to one vertex.
+
+% Three edges that close.  Each triangle is found from all three corners.
+triangle(X, Y, Z) :- edge(X, Y), edge(Y, Z), edge(Z, X).
+
+edge(s1, s2). edge(hub, s1). edge(s1, hub).
+edge(s2, s3). edge(hub, s2). edge(s2, hub).
+edge(s3, s4). edge(hub, s3). edge(s3, hub).
+edge(s4, s5). edge(hub, s4). edge(s4, hub).
+edge(s5, s6). edge(hub, s5). edge(s5, hub).
+edge(s6, s7). edge(hub, s6). edge(s6, hub).
+edge(s7, s8). edge(hub, s7). edge(s7, hub).
+edge(s8, s9). edge(hub, s8). edge(s8, hub).
+edge(s9, s10). edge(hub, s9). edge(s9, hub).
+edge(s10, s11). edge(hub, s10). edge(s10, hub).
+edge(s11, s12). edge(hub, s11). edge(s11, hub).
+edge(s12, s13). edge(hub, s12). edge(s12, hub).
+edge(s13, s14). edge(hub, s13). edge(s13, hub).
+edge(s14, s15). edge(hub, s14). edge(s14, hub).
+edge(s15, s16). edge(hub, s15). edge(s15, hub).
+edge(s16, s17). edge(hub, s16). edge(s16, hub).
+edge(s17, s18). edge(hub, s17). edge(s17, hub).
+edge(s18, s19). edge(hub, s18). edge(s18, hub).
+edge(s19, s20). edge(hub, s19). edge(s19, hub).
+edge(s20, s21). edge(hub, s20). edge(s20, hub).
+edge(s21, s22). edge(hub, s21). edge(s21, hub).
+edge(s22, s23). edge(hub, s22). edge(s22, hub).
+edge(s23, s24). edge(hub, s23). edge(s23, hub).
+edge(s24, s25). edge(hub, s24). edge(s24, hub).
+edge(s25, s26). edge(hub, s25). edge(s25, hub).
+edge(s26, s27). edge(hub, s26). edge(s26, hub).
+edge(s27, s28). edge(hub, s27). edge(s27, hub).
+edge(s28, s29). edge(hub, s28). edge(s28, hub).
+edge(s29, s30). edge(hub, s29). edge(s29, hub).
+edge(s30, s31). edge(hub, s30). edge(s30, hub).
+edge(s31, s32). edge(hub, s31). edge(s31, hub).
+edge(s32, s33). edge(hub, s32). edge(s32, hub).
+edge(s33, s34). edge(hub, s33). edge(s33, hub).
+edge(s34, s35). edge(hub, s34). edge(s34, hub).
+edge(s35, s36). edge(hub, s35). edge(s35, hub).
+edge(s36, s37). edge(hub, s36). edge(s36, hub).
+edge(s37, s38). edge(hub, s37). edge(s37, hub).
+edge(s38, s39). edge(hub, s38). edge(s38, hub).
+edge(s39, s40). edge(hub, s39). edge(s39, hub).
+edge(s40, s41). edge(hub, s40). edge(s40, hub).
+edge(s41, s42). edge(hub, s41). edge(s41, hub).
+edge(s42, s43). edge(hub, s42). edge(s42, hub).
+edge(s43, s44). edge(hub, s43). edge(s43, hub).
+edge(s44, s45). edge(hub, s44). edge(s44, hub).
+edge(s45, s46). edge(hub, s45). edge(s45, hub).
+edge(s46, s47). edge(hub, s46). edge(s46, hub).
+edge(s47, s48). edge(hub, s47). edge(s47, hub).
+edge(s48, s49). edge(hub, s48). edge(s48, hub).
+edge(s49, s50). edge(hub, s49). edge(s49, hub).
+edge(s50, s51). edge(hub, s50). edge(s50, hub).
+edge(s51, s52). edge(hub, s51). edge(s51, hub).
+edge(s52, s53). edge(hub, s52). edge(s52, hub).
+edge(s53, s54). edge(hub, s53). edge(s53, hub).
+edge(s54, s55). edge(hub, s54). edge(s54, hub).
+edge(s55, s56). edge(hub, s55). edge(s55, hub).
+edge(s56, s57). edge(hub, s56). edge(s56, hub).
+edge(s57, s58). edge(hub, s57). edge(s57, hub).
+edge(s58, s59). edge(hub, s58). edge(s58, hub).
+edge(s59, s60). edge(hub, s59). edge(s59, hub).
+edge(s60, s1). edge(hub, s60). edge(s60, hub).

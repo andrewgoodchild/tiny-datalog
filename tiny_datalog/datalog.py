@@ -1012,7 +1012,8 @@ def _run_tabled_queries(queries, tabled, trace, name="tabling"):
 # imported: engines.py imports this module, so this module can only
 # import it lazily, inside a function — and a test pins the two lists
 # together.
-ENGINE_NAMES = ["seminaive", "naive", "magic", "tabling", "slg", "sql"]
+ENGINE_NAMES = ["seminaive", "naive", "magic", "tabling", "slg", "sql",
+                "generic"]
 
 
 def _engine_choice(args):
@@ -1065,9 +1066,10 @@ def main(argv=None):
                          "'edge(a, z). edge(a, b)~.' (repeatable)")
     ap.add_argument("--engine", choices=ENGINE_NAMES, default=None,
                     help="evaluation strategy (default seminaive; see "
-                         "engines.py).  All six give the same answers.  "
-                         "seminaive, naive and sql (which has SQLite do "
-                         "the joins) materialise every relation, "
+                         "engines.py).  All seven give the same answers.  "
+                         "seminaive, naive, sql (which has SQLite do the "
+                         "joins) and generic (which joins one variable "
+                         "at a time) materialise every relation, "
                          "so they also print whole relations and support "
                          "--explain; magic, tabling and slg are "
                          "goal-directed: they answer -q queries only and refuse "
@@ -1113,7 +1115,7 @@ def main(argv=None):
             return 1
         if args.explain:
             print("error: --explain needs a bottom-up engine (seminaive, "
-                  "naive or sql): a derivation tree is read off the full "
+                  "naive, sql or generic): a derivation tree is read off the full "
                   "materialisation, which %s does not build" % flag,
                   file=sys.stderr)
             return 1
@@ -1157,6 +1159,9 @@ def main(argv=None):
             raise DatalogError("--engine sql cannot hold a constant of "
                                "this program: SQLite's integers have 64 bits")
         engine = SQLEngine(program)
+    elif engine_name == "generic":
+        from tiny_datalog.genericjoin import GenericJoinEngine
+        engine = GenericJoinEngine(program)
     else:
         engine = Engine(program, naive=engine_name == "naive")
     if args.trace:

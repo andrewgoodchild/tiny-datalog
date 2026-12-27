@@ -175,8 +175,9 @@ class RepositoryClaimTests(unittest.TestCase):
                   "incremental.py", "prolog.py",
                   "subsumption.py", "containment.py", "chase.py",
                   "diagnose.py", "mutation.py", "foil.py", "synthesis.py",
-                  "sat.py",
+                  "sat.py", "genericjoin.py",
                   "database/plan.py", "database/evaluate.py",
+                  "database/indexes.py", "database/work.py",
                   "database/view.py", "database/store.py",
                   "database/sources.py", "database/why.py",
                   "database/cli.py"]
@@ -662,6 +663,7 @@ class ProgramExpectationTests(unittest.TestCase):
     VIOLATING = {"memory.dl", "lending-draft2-checked.dl"}
     EXEMPT = {
         "packages.dl": "its facts are in packages.sql; test_database.py",
+        "recall.dl": "its facts are in recall.sql; test_joins.py",
         "kinship.dl": "facts only: the rules are what lessons 25-26 learn",
         "employment-typo.dl": "its one rule can never fire; lint says so",
         "queens.dl": "minutes bottom-up; lesson 15 runs it goal-directed"}

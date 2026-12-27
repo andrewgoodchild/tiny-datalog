@@ -12,6 +12,7 @@ One column does most of the thinking.  Every fact is stored with a
 
     stamp = :now - 1      the delta: what the last round added
     stamp < :now          everything known when this round began
+    stamp < :now - 1      what was known before the delta
     stamp <= 0            stated, not derived
 
 It is Engine.first_seen, kept in the table.  So the delta needs no table
@@ -35,6 +36,7 @@ from contextlib import contextmanager
 
 from tiny_datalog.core import Const, DatalogError, aggregate_of, compare
 from tiny_datalog.datalog import Engine, _fold
+from tiny_datalog.database.indexes import fewest_orders
 from tiny_datalog.database.plan import (
     ORDERINGS, Params, check_storable, columns, literal, plan, quoted,
     row_of, storable, table_of)
@@ -120,20 +122,34 @@ class Evaluator:
         return out
 
     def indexes(self):
-        """The indexes the plans would use, as (pred, columns): one for
-        each set of arguments looked up by, unless they are the leading
-        ones, which the primary key already serves; and one on the stamp
-        of each relation read through its delta."""
-        want = {}
+        """The indexes the plans would use, as (pred, columns): the
+        fewest that serve every set of arguments looked up by, beside
+        the primary key (indexes.py); and one on the stamp of each
+        relation read through its delta.
+
+        A growing relation is always read with a condition on the stamp.
+        So the stamp goes into its indexes too: without it, each entry
+        found would cost a second search, of the table, to see how old
+        the fact is."""
+        searches, growing, deltas_of = defaultdict(set), set(), {}
+        # how large a derived relation will be, nobody knows yet
+        sizes = {pred: self.db.execute("SELECT count(*) FROM %s" % table_of(
+            pred)).fetchone()[0] for pred in self.program.arity
+            if pred not in self.program.idb}
         for _level, first, deltas in self.plans():
             for p in first + deltas:
-                for pred, at in p.lookups():
-                    if at != tuple(range(len(at))):
-                        want[pred, tuple("c%d" % (i + 1) for i in at)] = True
+                for pred, at in p.lookups(sizes):
+                    searches[pred].add(at)
                 for r in p.reads:
+                    if r.part != "all":
+                        growing.add(r.pred)
                     if r.part == "delta":
-                        want[r.pred, ("stamp",)] = True
-        return list(want)
+                        deltas_of[r.pred] = True
+        return [(pred, tuple("c%d" % (i + 1) for i in order)
+                 + ("stamp",) * (pred in growing))
+                for pred, found in searches.items()
+                for order in fewest_orders(found, self.program.arity[pred])
+                ] + [(pred, ("stamp",)) for pred in deltas_of]
 
     @staticmethod
     def index_sql(pred, cols):
@@ -176,20 +192,66 @@ class Evaluator:
 
     def run(self):
         with sql_errors():
+            self._forget_sizes()
             for ix in self.indexes():
                 self.db.execute(self.index_sql(*ix))
             for level, first, deltas in self.plans():
+                self._measure(first)
                 stat = {"stratum": level, "iterations": [], "preds":
                         sorted({p.rule.head.pred for p in first})}
                 self.stats.append(stat)
                 # round 1 runs every rule in full, the later ones only
                 # the recursive rules, until a round adds nothing
-                grew = self._round(first, stat)
+                deltas = [p for p in deltas if self.has_facts(p)]
+                grew = self._round(
+                    [p for p in first if self.has_facts(p)], stat)
                 while grew:
-                    grew = self._round(deltas, stat)
+                    grew = self._round([p for p in deltas if any(
+                        r.part == "delta" and r.pred in grew
+                        for r in p.reads)], stat)
         return self
 
+    # -- what SQLite knows when it orders a join ----------------------------
+
+    def _measure(self, plans):
+        """Have SQLite look at the finished relations these rules join:
+        how many facts, and how many share a value.  Without that it
+        takes every table for a large one, and the order of a join comes
+        down to the order the rule was written in.  A growing relation is
+        not measured: what is true of it now will not be true for long."""
+        want = {r.pred for p in plans if len(p.reads) > 1
+                for r in p.reads if r.part == "all"} - self._measured
+        if want:
+            # a sample will do: rows looked at per index
+            self.db.execute("PRAGMA analysis_limit = 400")
+        for pred in sorted(want):
+            self.db.execute("ANALYZE main." + table_of(pred))
+        self._measured |= want
+
+    def _forget_sizes(self):
+        """Drop what the last run measured.  A relation finished then may
+        be a growing one now, and in any case the facts have changed."""
+        self._measured = set()
+        if self.db.execute("SELECT 1 FROM main.sqlite_master WHERE name = "
+                           "'sqlite_stat1'").fetchone():
+            self.db.executemany(
+                "DELETE FROM main.sqlite_stat1 WHERE tbl = ?",
+                [(table_of(p).strip('"'),) for p in self.program.arity])
+            self.db.execute("ANALYZE sqlite_master")    # read it again
+
+    def has_facts(self, p):
+        """False if a relation this plan reads is empty, so that the join
+        is too.  SQLite would find out, but it does not know which one,
+        and may join all the others first.  In a first round a growing
+        relation holds only what was stated."""
+        first = all(r.part != "delta" for r in p.reads)
+        return all(self.db.execute("SELECT 1 FROM %s%s LIMIT 1" % (
+            table_of(r.pred), "" if r.part == "all" else
+            " WHERE stamp <= 0")).fetchone()
+            for r in p.reads if first or r.part == "all")
+
     def _round(self, plans, stat):
+        """Run some plans once; the predicates that gained facts."""
         self.now += 1
         added = defaultdict(int)
         for p in plans:
@@ -200,7 +262,7 @@ class Evaluator:
                 p.rule, self.insert_sql(p, lit), lit).rowcount
             self.rule_time[p.rule] += time.perf_counter() - t0
         stat["iterations"].append({p: n for p, n in added.items() if n})
-        return any(added.values())
+        return stat["iterations"][-1]
 
     def check(self, p):
         """Raise what the evaluator would raise for a comparison that

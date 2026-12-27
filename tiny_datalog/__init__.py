@@ -10,8 +10,8 @@ are their public surface, re-exported here so that library use reads as
 `tiny_datalog.engines` lists the pluggable engines, which all give the
 same answers: semi-naive and naive (`datalog`), `magic` (goal-directed
 rewriting), `tabling` (top-down with memoing), `slg` (SLG resolution,
-held to stratified programs) and `database.evaluate` (SQLite does the
-joins).
+held to stratified programs), `database.evaluate` (SQLite does the
+joins) and `genericjoin` (joins one variable at a time).
 
 Everything else is an extension built on the core, asking a different
 question of a program: `semantics` (stable and well-founded models),
@@ -42,7 +42,7 @@ from tiny_datalog.datalog import (
     format_atom, format_fact,
 )
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 __all__ = [
     "Var", "Const", "Struct", "Atom", "Literal", "Rule",

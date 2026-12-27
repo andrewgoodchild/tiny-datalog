@@ -1,0 +1,14 @@
+% The triangles of lesson 29's hub: one for each edge of the ring, found
+% from each of its three corners.
+%
+%   python3 diagnose.py programs/triangles.dl --expect programs/triangles.expect
+%   python3 mutation.py programs/triangles.dl --expect programs/triangles.expect
+
+triangle(hub, s1, s2).
+triangle(s1, s2, hub).
+triangle(s2, hub, s1).
+triangle(hub, s60, s1).          % the ring closes
+:- triangle(hub, s2, s1).        % the ring runs one way
+:- triangle(s1, s2, s3).         % no edge from s3 back to s1
+:- triangle(hub, hub, s1).      % the hub has no edge to itself
+:- triangle(s1, hub, s3).        % s3 leads to s4, not to s1
