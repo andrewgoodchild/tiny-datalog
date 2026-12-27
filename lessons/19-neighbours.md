@@ -101,7 +101,8 @@ over stratified negation. And it has what this course leaves out on
 purpose: arithmetic, Python functions inside rules, and a long list of
 aggregates. That is Lesson 14's trade made the other way, and for a
 good reason: an application wants answers, and a course wants every
-program to terminate.
+program to terminate. ([Lesson 28](28-datalog-in-a-database.md) runs
+this course's Datalog over a SQL database, keeping that trade.)
 
 ## The road the rules camp took: F-logic
 

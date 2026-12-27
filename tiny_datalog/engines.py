@@ -2,7 +2,7 @@
 engines.py — the pluggable evaluation strategies, behind one interface.
 
 The package has three tiers (core.py's docstring describes them).  This
-file is the middle one made explicit: five algorithms that answer the
+file is the middle one made explicit: six algorithms that answer the
 *same* question — what follows from a stratified program? — and must
 therefore give identical answers.  They differ only in how much work
 they do and in which order:
@@ -17,6 +17,8 @@ they do and in which order:
                 (tabling.py — Lesson 15)
     slg         top-down with suspension and completion: SLG
                 resolution (slg.py — Lesson 15)
+    sql         semi-naive, with SQLite doing the joins
+                (database/evaluate.py — Lesson 28)
 
 The interface, which every entry of ENGINES follows:
 
@@ -43,10 +45,10 @@ counterexample, and nothing else calls it.
 
 Every engine requires a *stratified* program — that is what makes their
 answers comparable — and refuses another one with StratificationError.
-`handles` is for the narrower, per-engine gaps.  There are none at
-present: tabling and slg once said False to an aggregate rule, until
-both learned to table aggregation.  The method stays, for the next
-engine with a gap.
+`handles` is for the narrower, per-engine gaps.  Tabling and slg once
+said False to an aggregate rule, until both learned to table
+aggregation; today the one gap is sql's, which cannot hold an integer
+of more than 64 bits.
 
 SLG is the one engine that could run more: it computes the
 well-founded model, so it has answers for unstratified programs too.
@@ -179,6 +181,24 @@ class SLG(Tabling):
         return true
 
 
+class SQL(SemiNaive):
+    """Semi-naive evaluation compiled to SQL, one INSERT per rule and
+    round, and run by SQLite (database/evaluate.py, Lesson 28)."""
+
+    # sqlite3 is an optional part of Python: imported when asked for, so
+    # that a build without it still has the other five
+
+    @staticmethod
+    def handles(clauses):
+        from tiny_datalog.database.evaluate import SQLEngine
+        return SQLEngine.handles(clauses)
+
+    def __init__(self, clauses):
+        from tiny_datalog.database.evaluate import SQLEngine
+        self.engine = SQLEngine(Program(clauses))
+        self.engine.run()
+
+
 # name -> engine class; insertion order is the order tests and the CLI
 # list them, reference first
 ENGINES = {
@@ -187,4 +207,5 @@ ENGINES = {
     "magic": Magic,
     "tabling": Tabling,
     "slg": SLG,
+    "sql": SQL,
 }

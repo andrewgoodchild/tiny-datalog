@@ -1,0 +1,21 @@
+% Which running services can reach a package with a known problem?
+% The facts are not here.  They are in a database (packages.sql), and
+% lesson 28 is about leaving them there:
+%
+%   depends(Package, Needs)          from table dependencies
+%   runs(Service, Package)           from table services
+%   advisory(Id, Package, Severity)  from table advisories
+%   accepted(Service, Id)            stored by us: a risk somebody signed for
+
+uses(P, L) :- depends(P, L).
+uses(P, L) :- depends(P, M), uses(M, L).
+
+exposed(S, A) :- runs(S, P), uses(P, L), advisory(A, L, _).
+
+affected(S) :- exposed(S, _).
+clear(S) :- runs(S, _), not affected(S).
+
+open_issues(S, count(A)) :- exposed(S, A), not accepted(S, A).
+
+% nothing severe may run unless somebody accepted it
+:- exposed(S, A), advisory(A, _, V), V >= 9, not accepted(S, A).

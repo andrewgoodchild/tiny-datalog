@@ -71,7 +71,7 @@ jobs:
           from importlib.metadata import distribution
           names = [e.name for e in distribution("tiny-datalog").entry_points
                    if e.group == "console_scripts"]
-          assert len(names) == 14, names
+          assert len(names) == 15, names
           for name in names:
               subprocess.run([name, "--help"], check=True,
                              stdout=subprocess.DEVNULL)
@@ -79,7 +79,7 @@ jobs:
           EOF
 
   # Answers checked against engines this repo did not write: the
-  # datalog-conformance corpus (Souffle, Nemo, Crepe), through all five
+  # datalog-conformance corpus (Souffle, Nemo, Crepe), through all six
   # evaluation strategies.  Pinned so a new corpus release is a
   # deliberate bump, not a surprise red build.  See conformance/README.md.
   conformance:

@@ -115,6 +115,14 @@ with the same head mean "or".
   choose among several guesses at a rule, put them in a file and let
   `python3 synthesis.py facts.dl --examples file --candidates guesses`
   pick the subset that fits (positive rules only).
+- **Data in a SQLite database:** leave it there. `python3 database.py
+  rules.dl --db app.db --table 'pred=table(col, col)' -q ATOM` reads
+  the tables, keeps the rules and answers in the same file, and
+  evaluates again when the data has changed. `--sql pred` prints one
+  SQL query for a predicate. It adds tables and triggers to the file,
+  so ask before pointing it at a database you do not own. Rows with a
+  NULL are left out, with a warning worth passing on. See
+  `lessons/28-datalog-in-a-database.md`.
 - **Cost and confidence:** weight facts with `@ w` and run
   `semiring.py --semiring minplus|viterbi|why` (positive programs).
 

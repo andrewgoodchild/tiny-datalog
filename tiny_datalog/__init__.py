@@ -9,8 +9,9 @@ are their public surface, re-exported here so that library use reads as
 
 `tiny_datalog.engines` lists the pluggable engines, which all give the
 same answers: semi-naive and naive (`datalog`), `magic` (goal-directed
-rewriting), `tabling` (top-down with memoing) and `slg` (SLG
-resolution, held to stratified programs).
+rewriting), `tabling` (top-down with memoing), `slg` (SLG resolution,
+held to stratified programs) and `database.evaluate` (SQLite does the
+joins).
 
 Everything else is an extension built on the core, asking a different
 question of a program: `semantics` (stable and well-founded models),
@@ -20,8 +21,9 @@ under updates), `subsumption` (KL-ONE style classification),
 `containment` (query containment), `defeasible` (rules with exceptions
 and priorities), `chase` (existential rules and labelled nulls),
 `prolog` (a Prolog reader for the same syntax), `foil` and `synthesis`
-(learning rules from examples), and `diagnose` and `mutation` (finding
-the rule at fault, and testing the tests).
+(learning rules from examples), `diagnose` and `mutation` (finding
+the rule at fault, and testing the tests), and `database` (facts and
+rules kept in a SQLite file).
 Import those by name: `from tiny_datalog import semiring`.
 """
 
@@ -40,7 +42,7 @@ from tiny_datalog.datalog import (
     format_atom, format_fact,
 )
 
-__version__ = "0.8.1"
+__version__ = "0.9.0"
 
 __all__ = [
     "Var", "Const", "Struct", "Atom", "Literal", "Rule",

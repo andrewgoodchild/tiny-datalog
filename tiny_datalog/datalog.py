@@ -380,7 +380,10 @@ def _fold(func, values, rule):
         if func == "count":
             agg = len(values)
         elif func == "sum":
-            agg = sum(values)
+            # adding floats one by one rounds differently in different
+            # orders, and a set has none; fsum rounds once, at the end
+            agg = (math.fsum if any(isinstance(v, float) for v in values)
+                   else sum)(values)
         elif func == "min":
             agg = min(values)
         else:
@@ -390,7 +393,8 @@ def _fold(func, values, rule):
             "cannot %s over mixed or non-numeric values in: %s"
             % (func, rule))
     except OverflowError:   # e.g. a float added to an int beyond its range
-        raise DatalogError("%s overflowed in: %s" % (func, rule))
+        raise DatalogError("%s overflowed: the result is not a finite "
+                           "number, in: %s" % (func, rule))
     if isinstance(agg, float) and not math.isfinite(agg):
         # a float sum can overflow; inf would print as a constant named inf
         raise DatalogError("%s gives %s, which is not a finite number, in: %s"
@@ -674,12 +678,17 @@ def _derivation_of(engine, pred, tup, index=None):
             continue
         s = _earlier_solution(engine, rule, seed, stamp, index)
         if s is not None:
-            return Step(pred, tup, rule, named(s), tuple(
-                Premise("comparison" if is_comparison(lit) else
-                        "absent" if lit.negated else "fact",
-                        lit.atom.pred, engine.instantiate(lit.atom, s))
-                for lit in rule.body))
+            return rule_step(pred, tup, rule, s)
     return None
+
+
+def rule_step(pred, tup, rule, s):
+    """The Step in which `rule`, under the substitution `s`, gives a fact."""
+    return Step(pred, tup, rule, named(s), tuple(
+        Premise("comparison" if is_comparison(lit) else
+                "absent" if lit.negated else "fact",
+                lit.atom.pred, Engine.instantiate(lit.atom, s))
+        for lit in rule.body))
 
 
 def _earlier_solution(engine, rule, seed, stamp, index):
@@ -885,7 +894,9 @@ def whynot(engine, pred, tup, lines=None):
             survivors = engine._join_step(
                 lit, substs, engine.rels.get(lit.atom.pred, _EMPTY))
             if not survivors:
-                blocked = (lit, substs[0])
+                # of the ways to get this far, always report the same one
+                blocked = (lit, min(substs, key=lambda s: sort_key(
+                    [s[v] for v in sorted(s)])))
                 break
             substs = survivors
         if blocked is None:
@@ -1001,7 +1012,7 @@ def _run_tabled_queries(queries, tabled, trace, name="tabling"):
 # imported: engines.py imports this module, so this module can only
 # import it lazily, inside a function — and a test pins the two lists
 # together.
-ENGINE_NAMES = ["seminaive", "naive", "magic", "tabling", "slg"]
+ENGINE_NAMES = ["seminaive", "naive", "magic", "tabling", "slg", "sql"]
 
 
 def _engine_choice(args):
@@ -1054,8 +1065,9 @@ def main(argv=None):
                          "'edge(a, z). edge(a, b)~.' (repeatable)")
     ap.add_argument("--engine", choices=ENGINE_NAMES, default=None,
                     help="evaluation strategy (default seminaive; see "
-                         "engines.py).  All five give the same answers.  "
-                         "seminaive and naive materialise every relation, "
+                         "engines.py).  All six give the same answers.  "
+                         "seminaive, naive and sql (which has SQLite do "
+                         "the joins) materialise every relation, "
                          "so they also print whole relations and support "
                          "--explain; magic, tabling and slg are "
                          "goal-directed: they answer -q queries only and refuse "
@@ -1100,8 +1112,8 @@ def main(argv=None):
                   file=sys.stderr)
             return 1
         if args.explain:
-            print("error: --explain needs a bottom-up engine (seminaive or "
-                  "naive): a derivation tree is read off the full "
+            print("error: --explain needs a bottom-up engine (seminaive, "
+                  "naive or sql): a derivation tree is read off the full "
                   "materialisation, which %s does not build" % flag,
                   file=sys.stderr)
             return 1
@@ -1139,7 +1151,14 @@ def main(argv=None):
               file=sys.stderr)
         return 2
 
-    engine = Engine(program, naive=engine_name == "naive")
+    if engine_name == "sql":
+        from tiny_datalog.database.evaluate import SQLEngine
+        if not SQLEngine.handles(clauses):
+            raise DatalogError("--engine sql cannot hold a constant of "
+                               "this program: SQLite's integers have 64 bits")
+        engine = SQLEngine(program)
+    else:
+        engine = Engine(program, naive=engine_name == "naive")
     if args.trace:
         _print_strata(program)
         print()

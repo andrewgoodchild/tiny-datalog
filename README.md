@@ -94,7 +94,7 @@ Nothing to install:
 
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog && cd tiny-datalog
-python3 tests.py        # 510 tests, ~30s; -j 4 runs 4 at a time
+python3 tests.py        # 552 tests, ~30s; -j 4 runs 4 at a time
 ```
 
 ## Why the language choice decides what you can ask later
@@ -200,7 +200,7 @@ is the whole relation the guards are pure overhead.
 
 Correctness is checked by a seeded differential fuzzer that generates
 stratified programs, aggregates and integrity constraints included,
-and demands that all five engines agree, on the answers and on the
+and demands that all six engines agree, on the answers and on the
 counterexamples, with every query of a program sent to one engine (so
 the tabled engines answer later queries from their table space); that
 SLG matches the well-founded model on unstratified
@@ -213,11 +213,12 @@ per run;
 Answers are also checked against engines this repository did not write.
 [`conformance/`](https://github.com/andrewgoodchild/tiny-datalog/tree/main/conformance)
 runs the [datalog-conformance](https://pypi.org/project/datalog-conformance/)
-corpus, harvested from Soufflé, Nemo and Crepe, through all five
-strategies, and its defeasible theories, from SPINdle and the papers,
-through `defeasible.py`: 195 cases pass. Every skip is named with its
-reason: arithmetic and 10⁵-fact joins, which this course omits on
-purpose, or cases written for a different logic.
+corpus, harvested from Soufflé, Nemo and Crepe, through all six
+strategies (its programs of 10⁵ facts through the SQL one only), and
+its defeasible theories, from SPINdle and the papers,
+through `defeasible.py`: 217 cases pass. Every skip is named with its
+reason: arithmetic, which this course omits on purpose, or cases
+written for a different logic.
 
 And the tests themselves are checked: `benchmarks/mutate.py` makes
 each one-line break a bug could make (a `<` for a `<=`, a dropped
@@ -247,7 +248,9 @@ FOIL, the classic algorithm,
 [learning them by rule selection](https://github.com/andrewgoodchild/tiny-datalog/blob/main/lessons/26-synthesis.md), after
 recent research in which the engine's provenance steers a SAT solver,
 and [validating rules](https://github.com/andrewgoodchild/tiny-datalog/blob/main/lessons/27-validating-rules.md), whoever or
-whatever wrote them.
+whatever wrote them. The last takes the rules to the data:
+[Datalog in a database](https://github.com/andrewgoodchild/tiny-datalog/blob/main/lessons/28-datalog-in-a-database.md)
+compiles them to SQL, over tables another application owns.
 And it is built to be
 inherited: `git clone`, no dependencies, no hosted anything, and every
 quoted transcript re-verified by CI — the exercises cannot rot. (For where each
@@ -286,14 +289,16 @@ regression test without writing Python.
 
 ## What this is not, and what is missing on purpose
 
-Not an engine to build a product on. The bottom-up engines join by
+Not an engine to build a product on. The bottom-up engines, except
+the one that hands its joins to SQLite, join by
 nested loop with no join planning, stable-model search grounds the
 whole program and uses a forty-line SAT solver,
 and evaluation starts from scratch, apart from `incremental.py` and
-the tabled engines' incremental tabling. For real
+the tabled engines' incremental tabling (a stored database included:
+it knows when its answers are stale, and evaluates again). For real
 workloads see Soufflé, clingo, RDFox or Feldera; for Datalog inside a
-Python application, with arithmetic and queries over SQL databases,
-see [pyDatalog](https://pypi.org/project/pyDatalog/).
+Python application, with arithmetic and queries over a dozen SQL
+dialects, see [pyDatalog](https://pypi.org/project/pyDatalog/).
 
 Deliberate omissions, because saying why teaches more than lacking them
 quietly:
@@ -307,8 +312,10 @@ quietly:
   one-screen readable. It is also why the magic-sets timing above goes
   the way it does. The only indexes are the ones `slg.py -s` builds
   for the call patterns it serves, the one `--explain` uses to find
-  an earlier derivation, and the one `slg.py` keeps while it
-  simplifies.
+  an earlier derivation, the one `slg.py` keeps while it
+  simplifies, and SQLite's, under `--engine sql`, which is
+  [lesson 28](https://github.com/andrewgoodchild/tiny-datalog/blob/main/lessons/28-datalog-in-a-database.md)'s way of
+  showing what they are worth.
 - **⊤ and role hierarchies** in the classifier — what ships is EL⊥
   (disjointness and unsatisfiability detection included). SNOMED needs
   ELH (EL plus role hierarchies) with right identities, which is what
@@ -388,6 +395,21 @@ checked = run_program(rules + ":- exposed(S, C).", facts={
 checked.violations()  # [(constraint, [{'S': 'app', 'C': 'cve_2026_0001'}])]
 ```
 
+Facts and rules can also live in a SQLite file, next to tables that
+belong to another application. SQLite does the joins, and the answers
+are recomputed when the data has changed, whoever changed it:
+
+```python
+from tiny_datalog.database import Database
+
+with Database("shop.db", rules) as db:
+    db.use_table("depends", "dependencies", ["package", "needs"])
+    db.use_table("service", "services", ["name"])
+    db.add({"vulnerable": [("core", "cve_2026_0001")]})
+    db.query("exposed(S, C)")
+    db.explain("exposed(app, cve_2026_0001)")
+```
+
 For agents, `skills/tiny-datalog/SKILL.md` is an Agent Skill that
 teaches a coding agent the language and the habits (explain before
 trusting, state properties as constraints); copy it into your agent's
@@ -396,7 +418,7 @@ skills directory.
 The command-line interface installs too, as `tiny-datalog` (and
 `tiny-datalog-semiring`, `-tabling`, `-slg`, `-incremental`, `-subsumption`,
 `-containment`, `-defeasible`, `-prolog`, `-chase`, `-foil`, `-synthesis`,
-`-diagnose`, `-mutation` for the other engines and the extensions):
+`-diagnose`, `-mutation`, `-database` for the other engines and the extensions):
 
 ```sh
 tiny-datalog -q 'exposed(S, C)' supply-chain.dl
@@ -412,7 +434,7 @@ tiny_datalog/   the code you read, in three tiers:
   core.py       the common core — the language every module shares:
                 AST, parser, safety checks, comparisons, stratification,
                 matching, formatting, query helpers, warnings
- engines — five strategies, one answer (engines.py lists them):
+ engines — six strategies, one answer (engines.py lists them):
   datalog.py    the base engine: semi-naive and naive bottom-up
                 evaluation, aggregation, integrity constraints,
                 --explain / why-not, --assume, the CLI
@@ -424,9 +446,9 @@ tiny_datalog/   the code you read, in three tiers:
                 explanations read off the tables
   lattice.py    answer subsumption: recursion through min and max,
                 for both tabled engines
-  engines.py    the registry and the interface the five share (the
+  engines.py    the registry and the interface the six share (the
                 fifth is SLG, from slg.py below, held to stratified
-                programs)
+                programs; the sixth is SQL, from database/)
  extensions — other questions asked of the same programs:
   semantics.py  grounding, stable models (a SAT solver proposes, the
                 definition checks), the well-founded model
@@ -449,11 +471,20 @@ tiny_datalog/   the code you read, in three tiers:
                 to the rule at fault
   mutation.py   mutation testing for rules, with equivalent mutants
                 proved by containment
+  database/     Datalog in a SQLite file:
+    plan.py     a rule body as a query plan, and the plan as SQL
+    evaluate.py semi-naive evaluation with SQLite doing the joins
+                (the sixth engine)
+    view.py     a predicate as one recursive query, for CREATE VIEW
+    store.py    Database: rules and answers kept beside the data
+    sources.py  predicates read from tables of yours
+    why.py      proofs read out of the database
+    cli.py      the command line
 *.py            three-line launchers, so `python3 datalog.py ...` works
                 straight from a checkout with nothing installed
 programs/       teaching programs, named for what they model; each
                 lesson says which ones it runs
-lessons/        getting started, glossary, and lessons 0–27
+lessons/        getting started, glossary, and lessons 0–28
 exercises/      worked answers, verified by the test suite
 cases/          golden test cases — add one without writing Python
 skills/         an Agent Skill that teaches coding agents to use the engine
@@ -463,7 +494,7 @@ benchmarks/     scaled input generators (chain/tree/clique/grid, an EL
                 ontology, and the N-queens puzzle), and mutate.py,
                 which breaks the code one line at a time to measure
                 how much of it the tests would notice (91% at 0.7.0)
-tests/          510 tests, run by tests.py: every shipped program and exercise answer is
+tests/          552 tests, run by tests.py: every shipped program and exercise answer is
                 executed, every program is held to the expectations
                 file beside it (programs/*.expect, lesson 27) and
                 mutation-tested, a conformance suite runs every query through
@@ -482,7 +513,7 @@ This project started as an attempt at a tiny implementation of
 Datalog, small enough to read in an afternoon. It grew with the
 course. Each lesson that taught a new technique — magic sets, stable models,
 semirings, incremental maintenance, tabling, SLG resolution, subsumption, containment,
-defeasible logic, the chase, rule learning, rule debugging — brought a module to run it, and the repository is
+defeasible logic, the chase, rule learning, rule debugging, SQL — brought a module to run it, and the repository is
 now several thousand lines. The core idea stayed small, and the code
 is laid out so you can still read just that: the common core and the
 base engine, below, are the original tiny Datalog. Everything else is
@@ -492,21 +523,23 @@ Measured in lines, comments, docstrings and blank lines included:
 
 | Tier | Lines |
 |---|---|
-| the common core (`core.py`: the language, evaluating nothing; about 270 of these lines arrived with comparisons, constraints, value checks and the warnings) | 1,092 |
-| the base engine's evaluator (`datalog.py` up to its CLI section: the module docstring, the import list that re-exports the core, `Program`, `Engine`, aggregation folding, `run_program`) | 418 |
-| `--explain`, why-not, constraint reports, `--assume`, printing and the CLI (the rest of `datalog.py`) | 754 |
-| the other pluggable engines: magic sets (`magic.py`) and tabling (`tabling.py`, with `tablespace.py` and `lattice.py`, the incremental tabling, explanations and answer subsumption both tabled engines share), plus the `engines.py` registry (naive evaluation is a flag on the base engine; the fifth engine, SLG, is counted with the extensions) | 1,458 |
+| the common core (`core.py`: the language, evaluating nothing; about 270 of these lines arrived with comparisons, constraints, value checks and the warnings) | 1,093 |
+| the base engine's evaluator (`datalog.py` up to its CLI section: the module docstring, the import list that re-exports the core, `Program`, `Engine`, aggregation folding, `run_program`) | 421 |
+| `--explain`, why-not, constraint reports, `--assume`, printing and the CLI (the rest of `datalog.py`) | 772 |
+| the other pluggable engines: magic sets (`magic.py`) and tabling (`tabling.py`, with `tablespace.py` and `lattice.py`, the incremental tabling, explanations and answer subsumption both tabled engines share), plus the `engines.py` registry (naive evaluation is a flag on the base engine; SLG and SQL are counted below) | 1,479 |
 | the thirteen extensions, and the SAT solver two of them share (`sat.py`) | 5,141 |
+| Datalog in a database (`database/`: rules as SQL, the evaluator SQLite runs, `Database`, its CLI) | 1,657 |
 
 So the smallest complete Datalog system here — parse, check, stratify,
 evaluate semi-naively — is the core plus the evaluator, about 1,500
-lines. All of it is 8.9k lines of toolkit (every module but the
+lines. All of it is 10.6k lines of toolkit (every module but the
 re-export list in `__init__.py`), roughly a quarter of it commentary,
-and 6.7k of tests.
+and 7.4k of tests.
 
 "Tiny" is a claim about that core and evaluator, and about each module
-built on them singly: none of the nineteen (`magic.py`, `tabling.py`,
-`tablespace.py`, `lattice.py`, `engines.py`, `sat.py` and the thirteen extensions)
+built on them singly: none of the twenty-six (`magic.py`, `tabling.py`,
+`tablespace.py`, `lattice.py`, `engines.py`, `sat.py`, the thirteen
+extensions and the seven files of `database/`)
 exceeds 500 lines, except `slg.py`, allowed 700 because it is tabling
 plus a scheduler. A test asserts the limits. It is not a
 claim about the repository, which is a score of modules because it

@@ -19,6 +19,11 @@ predicate are bound (known) or free at call time. `path#bf` is "path,
 called with the first argument known". The bookkeeping magic sets runs
 on. *(Lesson 7)*
 
+**Affinity.** SQLite's word for the type a column prefers. It converts
+what is stored in the column and what the column is compared with, so
+that `'9' = 9` can be true. Datalog's constants never convert.
+*(Lesson 28)*
+
 **Aggregation.** Collapsing many body solutions into one value:
 `sum`, `count`, `min`, `max`. Written in the rule head,
 `total(P, sum(A)) :- charge(P, C, A).`, where the remaining head
@@ -174,10 +179,19 @@ of recursive types, bisimulation — and computable in stratified
 Datalog by deriving the refutation inductively and negating it.
 *(Lesson 6)*
 
+**Collation.** The rule a database column uses to decide whether two
+strings are equal and which comes first. `NOCASE` makes `Ann` equal
+to `ann`. *(Lesson 28)*
+
 **Combined complexity.** Cost when both the rules and the data are
 allowed to vary. Datalog is EXPTIME-complete here, and the exponential
 lives in the number of variables per rule. Contrast **data
 complexity**. *(Lesson 2)*
+
+**Common table expression (CTE).** A named query inside a query:
+SQL's `WITH`. `WITH RECURSIVE` lets it read its own result, a step at a
+time, which is **semi-naive evaluation** for linear rules.
+*(Lessons 19, 28)*
 
 **Comparison.** A built-in literal `X < Y` (also `<=`, `>`, `>=`, `=`,
 `!=`) that checks two values and produces none. Both sides must be
@@ -605,6 +619,10 @@ well as its cost. *(Lesson 2)*
 **QSQR.** Query-Subquery Recursive, the set-at-a-time top-down
 evaluation strategy `tabling.py` implements. *(Lesson 15)*
 
+**Query plan.** What a query will do, before it is run: which
+relations are read, how they are joined, and, in the physical plan, in
+what order and by which index. *(Lesson 28)*
+
 **Range restriction.** See **Safety**.
 
 **RDFS.** RDF Schema: the vocabulary (`subClassOf`, `subPropertyOf`,
@@ -694,6 +712,10 @@ program may have one (determinate), none (contradictory), or several
 (underspecified). Found by letting a SAT solver propose **supported
 models** and refusing those with an **unfounded set**. *(Lesson 5)*
 
+**Stamp.** The round a fact arrived in, stored with it. Reading one
+round's stamp gives the **delta**; reading smaller ones gives a proof
+that cannot be circular. *(Lessons 2, 28)*
+
 **Stratification.** Partitioning predicates into **strata** so that
 nothing depends on its own negation (or aggregation), then evaluating
 stratum by stratum. Syntactic, decidable, and the condition this engine
@@ -769,8 +791,14 @@ the ordering a rule learner's search walks. *(Lesson 25)*
 the facts. Natively goal-directed; see **SLD resolution** and
 **tabling**. *(Lessons 11, 15)*
 
+**Transaction.** A group of changes that happen together or not at
+all, and that others see only when it is finished. *(Lesson 28)*
+
 **Transaction time.** When a fact was recorded, as opposed to when it
 was true (**valid time**). See **Bitemporal**. *(Lesson 23)*
+
+**Trigger.** A statement a database runs by itself when a table
+changes, whoever changed it. *(Lesson 28)*
 
 **Triple.** One subject–predicate–object statement of a **knowledge
 graph**. In Datalog, a graph is the single relation
@@ -846,6 +874,11 @@ the widely implemented one) whose running time is bounded by the AGM
 bound — the largest the *answer* could be — rather than by the size of
 any intermediate. The cure for the half of the performance story magic
 sets does not touch. *(Lesson 7)*
+
+**Worst-case optimal join.** Joining all the relations at once, one
+variable at a time, so that no intermediate result is larger than the
+answer could be. It beats any order of two-way joins on cyclic queries
+such as the triangle. *(Lesson 28)*
 
 **Z-set.** A collection where each fact carries a signed integer
 multiplicity: +1 is an insertion, −1 a deletion, and a change is data

@@ -22,7 +22,8 @@ Parked for now: the REPL and both debuggers below.
   91%; most survivors are equivalent mutants or CLI printing. Running
   it on just the modules a pull request touches would fit in CI.
 - **Indexes and join planning.** Every join is a nested loop and runs
-  strictly left to right (README, [lesson 17](lessons/17-writing-rules.md)).
+  strictly left to right (README, [lesson 17](lessons/17-writing-rules.md)),
+  except in the `sql` engine, where SQLite plans it (lesson 28).
   This is also why the magic-sets timing in the README comes out the
   way it does.
 
@@ -130,6 +131,32 @@ Still missing:
 - nominals and datatypes;
 - an ABox: the classifier reasons about definitions, never about
   individuals.
+
+## Datalog in a database
+
+From [lesson 28](lessons/28-datalog-in-a-database.md). The first two are
+the lessons that would follow it.
+
+- **Making it fast.** `lookups()` in `plan.py` picks indexes by a
+  simple rule, one per set of columns; Soufflé computes the fewest that
+  cover every lookup. Nothing checks or overrides SQLite's join order.
+  Triangle queries want a worst-case optimal join, which SQLite does
+  not have.
+- **Keeping it right.** A violated constraint is reported, not refused:
+  `Database.transaction()` could check them before it commits. And a
+  change re-evaluates everything, where lesson 10's algorithms would
+  repair only what it touches. The stamps are there; the support
+  counting or delete-and-rederive in SQL is not.
+- **Goal-directed questions.** `Database` keeps every answer. Running
+  the magic-sets rewriting through `evaluate.py` would answer one
+  question without the rest.
+- **Non-linear rules as one query.** SNaQL's encoding (delta and full
+  relation as tagged rows of one recursive table) might fit in
+  `view.py`, for engines that allow it.
+- **Why-not without a copy.** `why.py` loads the whole database to
+  explain an absence.
+- **Other databases.** Only SQLite. The SQL is close to portable; the
+  untyped columns are not.
 
 ## Finding and validating rules
 

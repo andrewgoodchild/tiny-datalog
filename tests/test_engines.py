@@ -13,7 +13,8 @@ from tiny_datalog.engines import ENGINES
 from tiny_datalog.incremental import IncrementalEngine
 from tiny_datalog.magic import magic_query
 from tiny_datalog.semantics import stable_models, well_founded
-from tests.helpers import HERE, _run_datalog_cli, chain, load, query_atom
+from tests.helpers import (
+    HERE, _run_datalog_cli, chain, load, program_file, query_atom)
 
 
 class SemiNaiveTests(unittest.TestCase):
@@ -508,6 +509,19 @@ class ExplainDeterminismTests(unittest.TestCase):
             outs.add(r.stdout)
         self.assertEqual(len(outs), 1, outs)
 
+    def test_same_why_not_under_every_hash_seed(self):
+        # six bodies get as far as the last literal; the report names one
+        path = program_file("e(a, z). e(a, y). e(a, x). e(a, w). e(a, v)."
+                            "e(a, u). p(X, Z) :- e(X, Y), f(Y, Z). f(q, b).")
+        self.addCleanup(os.unlink, path)
+        for seed in ("1", "2", "3", "4"):
+            r = subprocess.run(
+                [sys.executable, os.path.join(HERE, "datalog.py"),
+                 "--explain", "p(a, b)", path],
+                capture_output=True, text=True,
+                env=dict(os.environ, PYTHONHASHSEED=seed))
+            self.assertIn("blocked at: f(u, b)", r.stdout)
+
 
 class LibraryAPITests(unittest.TestCase):
     """Calling the engine from Python: Engine.query answers as dicts,
@@ -670,10 +684,11 @@ class EngineRegistryTests(unittest.TestCase):
                 with self.assertRaisesRegex(DatalogError, "cannot order"):
                     engine.counterexamples()
 
-    def test_registry_lists_the_five_engines_and_the_cli_offers_them(self):
+    def test_registry_lists_the_six_engines_and_the_cli_offers_them(self):
         from tiny_datalog import datalog
         self.assertEqual(list(ENGINES),
-                         ["seminaive", "naive", "magic", "tabling", "slg"])
+                         ["seminaive", "naive", "magic", "tabling", "slg",
+                          "sql"])
         self.assertEqual(datalog.ENGINE_NAMES, list(ENGINES))
 
     def test_every_engine_answers_sets_of_ground_tuples(self):

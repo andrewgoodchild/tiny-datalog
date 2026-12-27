@@ -189,6 +189,7 @@ much larger territory than the one science fiction warned us about.
 | 2004 → today | program analysis: bddbddb, Doop, CodeQL | Lesson 21 |
 | 1983 → today | interval relations; valid, transaction and bitemporal time | Lesson 23 |
 | 2024 → today | memory for language-model agents: extracted facts, derived beliefs | Lesson 24 |
+| 1999 → today | recursion in SQL; Datalog compiled to it (Logica, DLSQL, SNaQL) | Lesson 28 · `database.py` |
 
 The repository is small on purpose, every algorithm named above is
 implemented in readable standard-library Python, and every example in

@@ -596,4 +596,5 @@ enough for the question to have an answer.
    the learned rules say, and which of this lesson's tools would have
    warned you?
 
-Back to [the index](getting-started.md).
+Next: [Datalog in a database](28-datalog-in-a-database.md) — the same
+rules, over data that lives somewhere else.
