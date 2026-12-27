@@ -1,0 +1,21 @@
+% Lesson 28, exercise 3: a dependency nobody has looked at, as an answer
+% instead of a warning.  Run it over programs/packages.sql:
+%
+%   python3 database.py exercises/28-answers.dl --load programs/packages.sql
+%     --table 'depends=dependencies(package, needs)'
+%     --table 'listed=dependencies(package)'
+%     --table 'runs=services(name, package)'
+
+uses(P, L) :- depends(P, L).
+uses(P, L) :- depends(P, M), uses(M, L).
+
+resolved(P) :- depends(P, _).
+
+% a row for the package, but no row that names what it needs
+unchecked(P) :- listed(P), not resolved(P).
+
+uncertain(S) :- runs(S, P), unchecked(P).
+uncertain(S) :- runs(S, P), uses(P, L), unchecked(L).
+
+% not even a row: the table has never heard of what this service runs
+unlisted(S) :- runs(S, P), not listed(P).

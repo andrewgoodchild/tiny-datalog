@@ -875,7 +875,9 @@ called and add no steps.)
    rule passes `lattice.py`'s check, and write the one-character
    change to it that the check would refuse.
 
-That closes the evaluation arc: five strategies, one semantics, and
+That closes the evaluation arc: five strategies, one semantics
+([lesson 28](28-datalog-in-a-database.md) hands the joins to a database
+and makes it six), and
 every pair of them checkable against each other by the conformance
 suite in `tests/`. The remaining lessons step outside evaluation —
 [16](16-containment.md) asks what a query means on *every* database,

@@ -165,15 +165,36 @@ class TinyDatalogEvaluator:
         except DatalogError as exc:
             raise _label(exc) from exc
 
-    def evaluate(self, corpus_program):
+    def engine(self, program):
         from tiny_datalog.datalog import Engine
-        engine = Engine(self.program(corpus_program))
+        return Engine(program)
+
+    def evaluate(self, corpus_program):
+        engine = self.engine(self.program(corpus_program))
         try:
             engine.run()
         except DatalogError as exc:
             raise _label(exc) from exc
         return {corpus_name(p): set(rows) for p, rows in engine.rels.items()
                 if corpus_name(p)}
+
+
+class LargeProgramEvaluator(TinyDatalogEvaluator):
+    """For the corpus's programs of 10^5 facts: the joins are SQLite's
+    (lesson 28), and a program is evaluated once however many cases
+    look at it, each case checking another predicate."""
+
+    models = {}
+
+    def engine(self, program):
+        from tiny_datalog.database.evaluate import SQLEngine
+        return SQLEngine(program)
+
+    def evaluate(self, corpus_program):
+        key = repr(corpus_program)
+        if key not in self.models:
+            self.models[key] = super().evaluate(corpus_program)
+        return self.models[key]
 
 
 # -- defeasible theories ----------------------------------------------------

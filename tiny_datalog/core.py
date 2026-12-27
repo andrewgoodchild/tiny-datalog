@@ -11,9 +11,9 @@ The package is built in three tiers:
 * the **engines**: interchangeable evaluation strategies that give the
   same answers to the same stratified program — semi-naive and naive
   bottom-up (datalog.py, the base engine), magic sets (magic.py),
-  tabling (tabling.py) and SLG resolution (slg.py, also an
-  extension).  engines.py names them and states their shared
-  interface.
+  tabling (tabling.py), SLG resolution (slg.py, also an extension) and
+  SQL run by SQLite (database/evaluate.py).  engines.py names them and
+  states their shared interface.
 * the **extensions**: modules that ask a *different* question of a
   program, and so give different answers on purpose — stable and
   well-founded models (semantics.py), semiring weights (semiring.py),
@@ -21,8 +21,9 @@ The package is built in three tiers:
   (defeasible.py), Prolog with function symbols (prolog.py), concept
   subsumption (subsumption.py), query containment (containment.py),
   existential rules (chase.py), learning rules from examples (foil.py,
-  synthesis.py), and finding the rule at fault and testing the tests
-  (diagnose.py, mutation.py).
+  synthesis.py), finding the rule at fault and testing the tests
+  (diagnose.py, mutation.py), and keeping rules beside the data in a
+  database (database/).
 
 Every engine and extension imports from here; nothing here imports
 them.

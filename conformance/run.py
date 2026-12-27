@@ -7,9 +7,11 @@ Each core case is checked twice over: once through datalog-conformance's own run
 which compares our semi-naive answers with what Souffle / Nemo / Crepe
 produced, and then the same program through every other engine in
 tiny_datalog.engines.ENGINES that handles it (naive evaluation, magic
-sets, tabling, SLG), each of which must give the same answer.  An external corpus that agrees with one engine is a
-conformance test; one that must also agree across five is a
-differential test as well.
+sets, tabling, SLG, SQL), each of which must give the same answer.  An
+external corpus that agrees with one engine is a conformance test; one
+that must also agree across six is a differential test as well.  The
+programs with 10^5 facts are the exception: only the SQL engine runs
+them.
 
 Each defeasible theory goes through tiny_datalog.defeasible, under
 every policy the case names, and its conclusions must also satisfy the
@@ -30,15 +32,16 @@ from datalog_conformance.plugin import discover_yaml_tests  # noqa: E402
 from datalog_conformance.runner import YamlTestRunner  # noqa: E402
 
 from adapter import (  # noqa: E402
-    TinyDatalogDefeasible, TinyDatalogEvaluator, theory_text)
+    LargeProgramEvaluator, TinyDatalogDefeasible, TinyDatalogEvaluator,
+    theory_text)
 from tiny_datalog.defeasible import Theory  # noqa: E402
 from tiny_datalog.core import Atom, Var  # noqa: E402
 from tiny_datalog.engines import ENGINES  # noqa: E402
 
 ARITHMETIC = ("arithmetic is the course's deliberate omission "
               "(lessons/14-arithmetic.md)")
-NESTED_LOOP = ("10^5 facts: joins are nested loops by design (README, "
-               "'Indexes and join planning'), so this runs for hours")
+NESTED_LOOP = ("10^5 facts in a defeasible theory: only the SQL engine "
+               "has indexes, and it does not run those")
 
 # case name -> why this engine does not run it.  Keep it short: every
 # entry is a capability the course chose not to have, never a bug.
@@ -47,7 +50,8 @@ SKIP = {
     "souffle_plus_A": ARITHMETIC,
     "crepe_unbound_variable": ARITHMETIC + "; it uses n - 1 and x + y",
 }
-NESTED_LOOP_FILES = ("souffle_example_lubm", "souffle_example_hmmer")
+# 10^5 facts: hours of nested loops for five engines, seconds for SQLite
+LARGE_FILES = ("souffle_example_lubm", "souffle_example_hmmer")
 
 DELP = ("checked against DePYsible, i.e. DeLP: it ranks arguments by "
         "specificity, which defeasible logic leaves to explicit r1 > r2")
@@ -75,7 +79,7 @@ def theory_skip(path, case):
     if case.theory.conflicts:
         return ("declared conflicts between unrelated literals: a SPINdle "
                 "extension; defeasible logic's conflicts are p vs ~p")
-    if any(path.stem.endswith(f) for f in NESTED_LOOP_FILES):
+    if any(path.stem.endswith(f) for f in LARGE_FILES):
         return NESTED_LOOP
     bodies = [b for r in case.theory.strict_rules for b in r.body]
     if any(b.startswith(("not ", "!")) for b in bodies):
@@ -134,14 +138,15 @@ def main():
             reason = theory_skip(path, case)
         else:
             reason = SKIP.get(case.name)
-            if path.stem in NESTED_LOOP_FILES:
-                reason = NESTED_LOOP
         if reason:
             skipped.append((case.name, reason))
             continue
         if case.program is None:
             evaluator = TinyDatalogDefeasible()
             check = theory_invariants
+        elif path.stem in LARGE_FILES:
+            evaluator = LargeProgramEvaluator(project_negations=True)
+            check = lambda c: []        # no other engine to ask
         else:
             # read a singleton variable under `not` the way the source
             # engine did (adapter.py's docstring); otherwise, natively

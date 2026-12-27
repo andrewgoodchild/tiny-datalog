@@ -6,7 +6,7 @@ beyond Python 3.9+.
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog
 cd tiny-datalog
-python3 tests.py                     # 510 tests, should all pass
+python3 tests.py                     # 552 tests, should all pass
 python3 datalog.py programs/reachability.dl
 ```
 
@@ -17,16 +17,19 @@ Everything lives in `tiny_datalog/`, in three tiers:
 - **the core**, `core.py`: the language itself — the AST, the parser,
   the safety check, stratification, matching and formatting. Every
   other module imports it, and it imports none of them.
-- **the engines**: five interchangeable ways to evaluate a stratified
+- **the engines**: six interchangeable ways to evaluate a stratified
   program, which must all give the same answers — semi-naive and naive
   (`datalog.py`, the base engine, which also holds `--explain` and the
-  command line), magic sets (`magic.py`), tabling (`tabling.py`) and SLG
-  resolution (`slg.py`, which is also an extension). `engines.py` lists them and states the interface they share.
+  command line), magic sets (`magic.py`), tabling (`tabling.py`), SLG
+  resolution (`slg.py`, which is also an extension) and SQL run by
+  SQLite (`database/evaluate.py`). `engines.py` lists them and states
+  the interface they share.
 - **the extensions**: modules that ask a program a different question —
   `semantics.py`, `slg.py`, `semiring.py`, `incremental.py`, `prolog.py`,
-  `subsumption.py`, `containment.py`, `defeasible.py`, `chase.py`, and
-  four that work on the rules themselves: `foil.py` and `synthesis.py`
-  find them, `diagnose.py` and `mutation.py` check them.
+  `subsumption.py`, `containment.py`, `defeasible.py`, `chase.py`,
+  four that work on the rules themselves (`foil.py` and `synthesis.py`
+  find them, `diagnose.py` and `mutation.py` check them), and
+  `database/`, which keeps facts and rules in a SQLite file.
 
 The `.py` files at the repo root are three-line launchers so that every
 command in these lessons runs straight from a checkout. When a lesson
@@ -70,7 +73,7 @@ input facts). The other modes:
 | `python3 datalog.py --naive --trace prog.dl` | naive evaluation with per-round derivation counts |
 | `python3 datalog.py --explain 'path(a, d)' prog.dl` | print a derivation tree — *why* is this fact true? |
 | `python3 datalog.py --assume 'edge(a, z).' prog.dl` | what if? evaluate as though facts were added (or, with `fact~.`, removed) |
-| `python3 datalog.py --engine tabling -q '...' prog.dl` | answer with any of the five engines: `seminaive` (the default), `naive`, `magic`, `tabling`, `slg` |
+| `python3 datalog.py --engine tabling -q '...' prog.dl` | answer with any of the six engines: `seminaive` (the default), `naive`, `magic`, `tabling`, `slg`, `sql` |
 | `python3 tabling.py prog.dl -q 'goal(X)' -t` | tabled top-down evaluation (handles left recursion) |
 | `python3 slg.py prog.dl -q 'goal(X)' -t` | SLG resolution: tabling with negation through recursion, undefined answers named |
 | `python3 incremental.py prog.dl -u 'f(a)~. f(b).'` | apply retractions/insertions to a live materialisation (`--strategy bf` checks before deleting) |
@@ -85,6 +88,7 @@ input facts). The other modes:
 | `python3 synthesis.py facts.dl --examples file` | learn rules by choosing among candidates, guided by provenance; `--candidates` takes them from a file |
 | `python3 diagnose.py prog.dl --expect file` | trace wrong and missing answers to the rule at fault; also `--against ref.dl`, `--wrong`, `--missing`, `--ask` |
 | `python3 mutation.py prog.dl --expect file` | mutation-test the rules: which mistakes would the constraints and expectations notice? |
+| `python3 database.py prog.dl --db file --table 'p=t(a, b)'` | evaluate over tables in a SQLite file, and keep rules and answers there; `--sql p` prints one query for a predicate |
 
 ## Syntax reference
 
@@ -197,6 +201,8 @@ and the lesson that builds the machinery:
 | This answer is wrong. Which rule is at fault? | `python3 diagnose.py programs/lending-draft2.dl --wrong 'may_borrow(kim)'` | [27](27-validating-rules.md) |
 | I changed a rule. What changed, and which line did it? | `python3 diagnose.py programs/access-draft.dl --against programs/access.dl` | [27](27-validating-rules.md) |
 | Would my tests notice if a rule were wrong? | `python3 mutation.py programs/access.dl --expect programs/access.expect` | [27](27-validating-rules.md) |
+| My data is in a database. Can the rules go to it? | `python3 database.py programs/packages.dl --load programs/packages.sql --table 'depends=dependencies(package, needs)' --table 'runs=services(name, package)' --table 'advisory=advisories(id, package, severity)'` | [28](28-datalog-in-a-database.md) |
+| What SQL would this predicate be? | `python3 database.py programs/even-odd.dl --sql even` | [28](28-datalog-in-a-database.md) |
 
 Provenance, in full:
 
@@ -227,7 +233,8 @@ a given purpose.
 | know what a rule set *means* | 5 (stable models), 4 (open vs closed worlds) |
 | get at the theory | 8 (semirings), 11 (Horn clauses), 16 (containment), 19 (the neighbours) |
 | see where it meets machine learning | 8, 9 (probabilistic) |
-| keep answers fresh as data changes | 10 (incremental) |
+| keep answers fresh as data changes | 10 (incremental), 28 (in a database) |
+| run rules over data in a database | 2, 4, then 28 (Datalog in a database) |
 | reason about definitions, not data | 12 (subsumption) |
 | decide who may do what | 4, 17, then 20 (authorization) |
 | analyse code | 2, 3, 7, then 21 (program analysis) |
@@ -267,6 +274,7 @@ a given purpose.
 25. [Finding rules: FOIL, and what greed costs](25-finding-rules.md)
 26. [Finding rules by selection: provenance tells the search why](26-synthesis.md)
 27. [Validating rules: which rule is wrong, and would anyone notice](27-validating-rules.md)
+28. [Datalog in a database: take the rules to the data](28-datalog-in-a-database.md)
 
 Five groupings worth knowing about, because each is a single idea told
 across several lessons: **3, 6 and 13** share one thesis (finish a

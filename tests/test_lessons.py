@@ -63,6 +63,11 @@ class LessonOutputTests(unittest.TestCase):
 
     SKIP = ("--naive --trace programs/supply-chain.dl",)
 
+    # `sqlite3 FILE SQL`, as far as the lessons use it
+    SQLITE = ("import sqlite3, sys\n"
+              "db = sqlite3.connect(sys.argv[1], isolation_level=None)\n"
+              "for row in db.execute(sys.argv[2]): print(*row, sep='|')")
+
     def test_lessons_00_to_09(self):
         self.check("lessons/0*.md", 20)
 
@@ -99,14 +104,17 @@ class LessonOutputTests(unittest.TestCase):
                 i = 0
                 while i < len(b):
                     l = b[i]
-                    if l.startswith("$ ") and "/tmp/" in l and ">" in l:
+                    if l.startswith("$ rm -f /tmp/") or (
+                            l.startswith("$ ") and "/tmp/" in l
+                            and ">" in l):
                         subprocess.run(l[2:], shell=True,
                                        capture_output=True, cwd=HERE)
                         i += 1
                         continue
-                    if (l.startswith("$ python3 ")
-                            and not any(c in l for c in "|>;")
-                            and not any(s in l for s in self.SKIP)):
+                    sqlite = l.startswith("$ sqlite3 /tmp/")
+                    if sqlite or (l.startswith("$ python3 ")
+                                  and not any(c in l for c in "|>;")
+                                  and not any(s in l for s in self.SKIP)):
                         try:
                             cmd = _shlex.split(l.split("   #")[0][2:])
                         except ValueError:
@@ -117,6 +125,8 @@ class LessonOutputTests(unittest.TestCase):
                             quoted.append(b[j])
                             j += 1
                         ncmd += 1
+                        if sqlite:      # the command may not be installed
+                            cmd[:1] = ["python3", "-c", self.SQLITE]
                         r = subprocess.run([sys.executable] + cmd[1:],
                                            capture_output=True, text=True,
                                            cwd=HERE)
@@ -165,7 +175,11 @@ class RepositoryClaimTests(unittest.TestCase):
                   "incremental.py", "prolog.py",
                   "subsumption.py", "containment.py", "chase.py",
                   "diagnose.py", "mutation.py", "foil.py", "synthesis.py",
-                  "sat.py"]
+                  "sat.py",
+                  "database/plan.py", "database/evaluate.py",
+                  "database/view.py", "database/store.py",
+                  "database/sources.py", "database/why.py",
+                  "database/cli.py"]
 
     # slg.py is allowed more: SLG is tabling plus a scheduler, local
     # completion and tabled aggregation (lesson 15)
@@ -647,6 +661,7 @@ class ProgramExpectationTests(unittest.TestCase):
     # shipped violating a constraint, on purpose
     VIOLATING = {"memory.dl", "lending-draft2-checked.dl"}
     EXEMPT = {
+        "packages.dl": "its facts are in packages.sql; test_database.py",
         "kinship.dl": "facts only: the rules are what lessons 25-26 learn",
         "employment-typo.dl": "its one rule can never fire; lint says so",
         "queens.dl": "minutes bottom-up; lesson 15 runs it goal-directed"}

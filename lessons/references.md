@@ -390,6 +390,39 @@ be defended.
 - A. K. Chandra and P. M. Merlin (1977), cited under lesson 16 — why
   they can be decided here.
 
+## Lesson 28 — Datalog in a database
+
+- A. Shaikhha, A. Herlihy and H. Ngo, *Compiling Linear Datalog to
+  SQL for Program Analysis*, arXiv 2609.06301, 2026 (preprint) — DLSQL:
+  linear programs as one recursive query, on DuckDB and Umbra among
+  others.
+- A. Shaikhha, A. Herlihy and H. Ngo, *Efficient Datalog Processing
+  in Recursive SQL*, arXiv 2612.37274, 2026 (preprint) — SNaQL:
+  non-linear and mutual recursion in one query, by tagging the delta
+  and the full relation; the account of which SQL engines refuse a
+  non-linear query and which answer it incompletely.
+- Z. Fan, J. Zhu, Z. Zhang, A. Albarghouthi, P. Koutris and J. Patel,
+  *Scaling-Up In-Memory Datalog Processing: Observations and
+  Techniques*, PVLDB 12(6), 2019 (arXiv 1812.03975) — RecStep, the
+  loop outside the database.
+- H. Zhao, Z. Yu, S. Rao, S. Frisk, Z. Fan and P. Koutris, *FlowLog:
+  Efficient and Extensible Datalog via Incrementality*, PVLDB 19(3),
+  2025 (arXiv 2511.00865) — a plan for each rule kept apart from
+  the control of the recursion, and the experiment with 91 join orders.
+- P. Subotić, H. Jordan, L. Chang, A. Fekete and B. Scholz, *Automatic
+  Index Selection for Large-Scale Datalog Computation*, PVLDB 12(2),
+  2018 — how Soufflé chooses the fewest indexes that
+  cover every lookup; `lookups()` in `plan.py` makes no such effort.
+- SQLite, *The WITH Clause* (sqlite.org/lang_with.html) and *Datatypes
+  In SQLite* (sqlite.org/datatype3.html) — what a recursive query may
+  contain, and what a declared type does to a comparison.
+- *How DuckDB Runs Recursive CTEs Faster*, duckdb.org, 25 August 2026 —
+  the frontier of a linear recursive query as semi-naive evaluation's
+  delta.
+- H. Q. Ngo, C. Ré and A. Rudra, *Skew Strikes Back: New Developments
+  in the Theory of Join Algorithms*, SIGMOD Record 42(4), 2013 —
+  worst-case optimal joins, and why the triangle needs one.
+
 ## Elsewhere
 
 - W. Merrill and A. Sabharwal, *The Expressive Power of Transformers

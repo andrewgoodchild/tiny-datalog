@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tiny-datalog"
-version = "0.8.1"
+version = "0.9.0"
 description = "A Datalog engine whose core you can read in an afternoon, and a course built on it"
 readme = "README.md"
 license = "MIT"
@@ -14,7 +14,7 @@ authors = [{name = "Andrew Goodchild"}]
 dependencies = []
 keywords = ["datalog", "logic programming", "deductive database",
             "semi-naive evaluation", "magic sets", "provenance",
-            "stable models", "defeasible logic", "inductive logic programming",
+            "stable models", "sqlite", "defeasible logic", "inductive logic programming",
             "teaching"]
 # No "License ::" classifier: `license` above is an SPDX expression, and
 # setuptools refuses a build that declares the licence both ways.
@@ -60,6 +60,7 @@ tiny-datalog-foil = "tiny_datalog.foil:main"
 tiny-datalog-synthesis = "tiny_datalog.synthesis:main"
 tiny-datalog-diagnose = "tiny_datalog.diagnose:main"
 tiny-datalog-mutation = "tiny_datalog.mutation:main"
+tiny-datalog-database = "tiny_datalog.database.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["tiny_datalog*"]
