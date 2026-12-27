@@ -181,14 +181,25 @@ class TinyDatalogEvaluator:
 
 class LargeProgramEvaluator(TinyDatalogEvaluator):
     """For the corpus's programs of 10^5 facts: the joins are SQLite's
-    (lesson 28), and a program is evaluated once however many cases
+    (lesson 28), and Generic Join's (lesson 29) must give the same facts
+    in the same rounds.  A program is evaluated once however many cases
     look at it, each case checking another predicate."""
 
     models = {}
 
     def engine(self, program):
         from tiny_datalog.database.evaluate import SQLEngine
-        return SQLEngine(program)
+        from tiny_datalog.genericjoin import GenericJoinEngine
+
+        class Both(SQLEngine):
+            def run(self):
+                super().run()
+                other = GenericJoinEngine(self.program)
+                other.run()
+                if other.first_seen != self.first_seen:
+                    raise AssertionError("sql and generic disagree")
+                return self.rels
+        return Both(program)
 
     def evaluate(self, corpus_program):
         key = repr(corpus_program)

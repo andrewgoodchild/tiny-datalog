@@ -143,6 +143,7 @@ triejoin**), which cap the work by what the output could be.
 That is the result Lesson 0 credits LogicBlox with handing database
 theory, and it is the half of the performance story this engine's
 deliberate nested-loop omission is really skipping.
+[Lesson 29](29-making-it-fast.md) tells that half.
 
 ## Under the hood: a compiler pass, and names that cannot collide
 

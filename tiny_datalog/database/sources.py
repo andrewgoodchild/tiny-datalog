@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import json
 
-from tiny_datalog.core import DatalogError, check_text
+from tiny_datalog.core import DatalogError, _PREDICATE, check_text
 from tiny_datalog.database.plan import columns, quoted, table_of
 
 
@@ -51,8 +51,13 @@ class Sources:
                 self.db.execute("SELECT * FROM datalog_sources "
                                 "ORDER BY pred")}
 
-    def find(self, table, names):
+    def find(self, pred, table, names):
         """The table and columns as the database spells them."""
+        if not _PREDICATE.match(pred) or pred == "not":
+            raise DatalogError("%r cannot name a predicate" % (pred,))
+        if not names:
+            raise DatalogError("%s needs at least one column of %s"
+                               % (pred, table))
         kind = self.db.execute(
             "SELECT name FROM sqlite_master WHERE type IN ('table', 'view') "
             "AND name = ? COLLATE NOCASE", (table,)).fetchone()

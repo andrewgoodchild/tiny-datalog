@@ -684,11 +684,11 @@ class EngineRegistryTests(unittest.TestCase):
                 with self.assertRaisesRegex(DatalogError, "cannot order"):
                     engine.counterexamples()
 
-    def test_registry_lists_the_six_engines_and_the_cli_offers_them(self):
+    def test_registry_lists_the_seven_engines_and_the_cli_offers_them(self):
         from tiny_datalog import datalog
         self.assertEqual(list(ENGINES),
                          ["seminaive", "naive", "magic", "tabling", "slg",
-                          "sql"])
+                          "sql", "generic"])
         self.assertEqual(datalog.ENGINE_NAMES, list(ENGINES))
 
     def test_every_engine_answers_sets_of_ground_tuples(self):

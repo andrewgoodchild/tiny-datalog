@@ -13,8 +13,9 @@ Shapes:
     clique N   every ordered pair             (dense joins; keep N small!)
     grid N     N x N lattice, right/down      (many alternative paths)
     queens N   the N-queens puzzle             (search; Lesson 15)
+    hub N      triangles through one hub       (a bad join; Lesson 29)
 
-Every program ships with the transitive-closure rules; add your own
+The first four ship with the transitive-closure rules; add your own
 queries.  Suggested experiment (Lesson 2): plot rounds and tuples
 derived against N for chain vs tree, naive vs semi-naive vs magic.
 """
@@ -45,6 +46,20 @@ def grid(n):
             if r + 1 < n:
                 edges.append(("n%d_%d" % (r, c), "n%d_%d" % (r + 1, c)))
     return edges
+
+
+def hub(n):
+    """A ring of n spokes, each also linked to a hub both ways: 3n edges,
+    3n triangles, and n * n paths of two edges through the hub.  It ships
+    with a triangle rule instead of the closure (Lesson 29):
+
+        python3 benchmarks/generate.py hub 1000 > hub1000.dl
+        python3 datalog.py --engine sql -q 'triangle(hub, X, Y)' hub1000.dl
+        python3 datalog.py --engine generic -q 'triangle(hub, X, Y)' hub1000.dl
+    """
+    return [e for i in range(1, n + 1) for e in (
+        ("s%d" % i, "s%d" % (i % n + 1)), ("hub", "s%d" % i),
+        ("s%d" % i, "hub"))]
 
 
 def ontology(n):
@@ -102,7 +117,8 @@ def queens(n):
     return lines
 
 
-SHAPES = {"chain": chain, "tree": tree, "clique": clique, "grid": grid}
+SHAPES = {"chain": chain, "tree": tree, "clique": clique, "grid": grid,
+          "hub": hub}
 
 
 def main(argv=None):
@@ -124,6 +140,9 @@ def main(argv=None):
     for a, b in edges:
         print("edge(%s, %s)." % (a, b))
     print()
+    if args.shape == "hub":
+        print("triangle(X, Y, Z) :- edge(X, Y), edge(Y, Z), edge(Z, X).")
+        return 0
     print("path(X, Y) :- edge(X, Y).")
     print("path(X, Z) :- edge(X, Y), path(Y, Z).")
     return 0

@@ -23,6 +23,7 @@ Undeclared columns store what they are given and compare it as it is.
 
 from __future__ import annotations
 
+import math
 import re
 import sqlite3
 from dataclasses import dataclass, field
@@ -136,12 +137,14 @@ class Val:
 class Read:
     """One positive body literal.  `part` says which facts of `pred` it
     may see: "all" of a finished relation; or, while the relation is
-    still growing, those "before" this round, or only the "delta" the
-    last round added."""
+    still growing, those from "before" this round, only the "delta" the
+    last round added, or the "old" ones from before that.  `at` is the
+    literal's place in the body."""
     alias: str
     pred: str
     arity: int
     part: str = "all"
+    at: int = 0
 
 
 @dataclass
@@ -167,18 +170,19 @@ class Plan:
 
     # -- rendering ----------------------------------------------------------
 
-    def source(self, lit, table=table_of, compared=None, absent=True):
+    # the `+` stops SQLite using the stamp index for a condition that
+    # nearly every row meets
+    STAMPS = {"delta": "%s.stamp = :now - 1", "before": "+%s.stamp < :now",
+              "old": "+%s.stamp < :now - 1"}
+
+    def source(self, lit, table=table_of, compared=None, absent=True,
+               stamps=STAMPS):
         """The FROM and WHERE of the query.  `lit` writes a constant and
         `table` names a predicate's relation.  `compared` renders one
         comparison; None leaves them out, with the negations."""
         where = ["%s = %s" % (a.sql(lit), b.sql(lit)) for a, b in self.joins]
-        for r in self.reads:
-            if r.part == "delta":
-                where.append("%s.stamp = :now - 1" % r.alias)
-            elif r.part == "before":
-                # the `+` stops SQLite using the stamp index for this,
-                # which matches nearly every row
-                where.append("+%s.stamp < :now" % r.alias)
+        where += [stamps[r.part] % r.alias for r in self.reads
+                  if r.part in stamps]
         if compared:
             where += [compared(op, a.sql(lit), b.sql(lit))
                       for op, a, b in self.compare]
@@ -235,12 +239,14 @@ class Plan:
 
     # -- physical advice ----------------------------------------------------
 
-    def lookups(self):
+    def lookups(self, sizes):
         """The (pred, argument positions) this plan would look up by, if
         it starts from the delta (or, without one, from the read with
-        the most constants) and always goes next to the read with the
-        most arguments known.  SQLite chooses its own order; this only
-        decides which indexes it finds waiting."""
+        the most constants, or the smallest) and always goes next to the
+        read with the most arguments known, or the smallest of those.
+        `sizes` counts the facts of the relations whose size is known.
+        SQLite chooses its own order; this only decides which indexes it
+        finds waiting."""
         pinned = {a for a, b in self.joins if isinstance(b, Val)}
         same = {}                       # Col -> the Cols equal to it
         for a, b in self.joins:
@@ -257,7 +263,9 @@ class Plan:
             return [i for i in range(r.arity) if Col(r.alias, i) in pinned
                     or same.get(Col(r.alias, i), set()) & done]
         while left:
-            r = max(left, key=lambda r: (r.part == "delta", len(known(r))))
+            r = max(left, key=lambda r: (
+                r.part == "delta", len(known(r)),
+                -sizes.get(r.pred, math.inf)))
             left.remove(r)
             if r.part != "delta" and known(r):
                 out.append((r.pred, tuple(known(r))))
@@ -268,7 +276,12 @@ class Plan:
 def plan(rule, growing=(), delta=None):
     """The Plan for a rule body.  `growing` holds the predicates still
     being computed, and `delta` is the index of the body literal to read
-    from the last round's facts only (the semi-naive restriction)."""
+    from the last round's facts only (the semi-naive restriction).
+
+    A rule with two recursive literals gets a plan for each, and two new
+    facts that join would be found by both.  So a recursive literal to
+    the left of the delta reads only what is older than the delta, and
+    every solution is found exactly once."""
     p = Plan(rule)
     for i in body_order(rule.body):     # positives first: they bind
         lit = rule.body[i]
@@ -280,9 +293,10 @@ def plan(rule, growing=(), delta=None):
             p.absent.append((lit.atom.pred, [p.term(a) for a in args]))
         else:
             alias = "t%d" % (len(p.reads) + 1)
-            p.reads.append(Read(
-                alias, lit.atom.pred, len(args), "delta" if i == delta else
-                "before" if lit.atom.pred in growing else "all"))
+            part = ("all" if lit.atom.pred not in growing
+                    else "before" if delta is None or i > delta
+                    else "delta" if i == delta else "old")
+            p.reads.append(Read(alias, lit.atom.pred, len(args), part, i))
             for pos, a in enumerate(args):
                 here = Col(alias, pos)
                 if isinstance(a, Const) or a.name in p.binding:

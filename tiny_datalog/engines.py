@@ -2,7 +2,7 @@
 engines.py — the pluggable evaluation strategies, behind one interface.
 
 The package has three tiers (core.py's docstring describes them).  This
-file is the middle one made explicit: six algorithms that answer the
+file is the middle one made explicit: seven algorithms that answer the
 *same* question — what follows from a stratified program? — and must
 therefore give identical answers.  They differ only in how much work
 they do and in which order:
@@ -19,6 +19,8 @@ they do and in which order:
                 resolution (slg.py — Lesson 15)
     sql         semi-naive, with SQLite doing the joins
                 (database/evaluate.py — Lesson 28)
+    generic     semi-naive, joining one variable at a time instead of
+                one relation at a time (genericjoin.py — Lesson 29)
 
 The interface, which every entry of ENGINES follows:
 
@@ -73,6 +75,7 @@ from __future__ import annotations
 
 from tiny_datalog.core import split_constraints, stratify, validate
 from tiny_datalog.datalog import Engine, Program
+from tiny_datalog.genericjoin import GenericJoinEngine
 from tiny_datalog.magic import magic_query
 from tiny_datalog.slg import SLGEngine
 from tiny_datalog.tabling import (
@@ -186,7 +189,7 @@ class SQL(SemiNaive):
     round, and run by SQLite (database/evaluate.py, Lesson 28)."""
 
     # sqlite3 is an optional part of Python: imported when asked for, so
-    # that a build without it still has the other five
+    # that a build without it still has the other six
 
     @staticmethod
     def handles(clauses):
@@ -199,6 +202,15 @@ class SQL(SemiNaive):
         self.engine.run()
 
 
+class Generic(SemiNaive):
+    """Semi-naive evaluation with Generic Join, which is worst-case
+    optimal, inside each rule (genericjoin.py, Lesson 29)."""
+
+    def __init__(self, clauses):
+        self.engine = GenericJoinEngine(Program(clauses))
+        self.engine.run()
+
+
 # name -> engine class; insertion order is the order tests and the CLI
 # list them, reference first
 ENGINES = {
@@ -208,4 +220,5 @@ ENGINES = {
     "tabling": Tabling,
     "slg": SLG,
     "sql": SQL,
+    "generic": Generic,
 }

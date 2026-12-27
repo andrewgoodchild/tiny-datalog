@@ -6,7 +6,7 @@ beyond Python 3.9+.
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog
 cd tiny-datalog
-python3 tests.py                     # 552 tests, should all pass
+python3 tests.py                     # 574 tests, should all pass
 python3 datalog.py programs/reachability.dl
 ```
 
@@ -17,12 +17,13 @@ Everything lives in `tiny_datalog/`, in three tiers:
 - **the core**, `core.py`: the language itself — the AST, the parser,
   the safety check, stratification, matching and formatting. Every
   other module imports it, and it imports none of them.
-- **the engines**: six interchangeable ways to evaluate a stratified
+- **the engines**: seven interchangeable ways to evaluate a stratified
   program, which must all give the same answers — semi-naive and naive
   (`datalog.py`, the base engine, which also holds `--explain` and the
   command line), magic sets (`magic.py`), tabling (`tabling.py`), SLG
-  resolution (`slg.py`, which is also an extension) and SQL run by
-  SQLite (`database/evaluate.py`). `engines.py` lists them and states
+  resolution (`slg.py`, which is also an extension), SQL run by
+  SQLite (`database/evaluate.py`) and Generic Join (`genericjoin.py`).
+  `engines.py` lists them and states
   the interface they share.
 - **the extensions**: modules that ask a program a different question —
   `semantics.py`, `slg.py`, `semiring.py`, `incremental.py`, `prolog.py`,
@@ -73,7 +74,7 @@ input facts). The other modes:
 | `python3 datalog.py --naive --trace prog.dl` | naive evaluation with per-round derivation counts |
 | `python3 datalog.py --explain 'path(a, d)' prog.dl` | print a derivation tree — *why* is this fact true? |
 | `python3 datalog.py --assume 'edge(a, z).' prog.dl` | what if? evaluate as though facts were added (or, with `fact~.`, removed) |
-| `python3 datalog.py --engine tabling -q '...' prog.dl` | answer with any of the six engines: `seminaive` (the default), `naive`, `magic`, `tabling`, `slg`, `sql` |
+| `python3 datalog.py --engine tabling -q '...' prog.dl` | answer with any of the seven engines: `seminaive` (the default), `naive`, `magic`, `tabling`, `slg`, `sql`, `generic` |
 | `python3 tabling.py prog.dl -q 'goal(X)' -t` | tabled top-down evaluation (handles left recursion) |
 | `python3 slg.py prog.dl -q 'goal(X)' -t` | SLG resolution: tabling with negation through recursion, undefined answers named |
 | `python3 incremental.py prog.dl -u 'f(a)~. f(b).'` | apply retractions/insertions to a live materialisation (`--strategy bf` checks before deleting) |
@@ -88,7 +89,7 @@ input facts). The other modes:
 | `python3 synthesis.py facts.dl --examples file` | learn rules by choosing among candidates, guided by provenance; `--candidates` takes them from a file |
 | `python3 diagnose.py prog.dl --expect file` | trace wrong and missing answers to the rule at fault; also `--against ref.dl`, `--wrong`, `--missing`, `--ask` |
 | `python3 mutation.py prog.dl --expect file` | mutation-test the rules: which mistakes would the constraints and expectations notice? |
-| `python3 database.py prog.dl --db file --table 'p=t(a, b)'` | evaluate over tables in a SQLite file, and keep rules and answers there; `--sql p` prints one query for a predicate |
+| `python3 database.py prog.dl --db file --table 'p=t(a, b)'` | evaluate over tables in a SQLite file, and keep rules and answers there; `--sql p` prints one query for a predicate, `--work` the rows each join goes through |
 
 ## Syntax reference
 
@@ -203,6 +204,7 @@ and the lesson that builds the machinery:
 | Would my tests notice if a rule were wrong? | `python3 mutation.py programs/access.dl --expect programs/access.expect` | [27](27-validating-rules.md) |
 | My data is in a database. Can the rules go to it? | `python3 database.py programs/packages.dl --load programs/packages.sql --table 'depends=dependencies(package, needs)' --table 'runs=services(name, package)' --table 'advisory=advisories(id, package, severity)'` | [28](28-datalog-in-a-database.md) |
 | What SQL would this predicate be? | `python3 database.py programs/even-odd.dl --sql even` | [28](28-datalog-in-a-database.md) |
+| Why is this rule slow? | `python3 database.py programs/triangles.dl --work` | [29](29-making-it-fast.md) |
 
 Provenance, in full:
 
@@ -235,6 +237,7 @@ a given purpose.
 | see where it meets machine learning | 8, 9 (probabilistic) |
 | keep answers fresh as data changes | 10 (incremental), 28 (in a database) |
 | run rules over data in a database | 2, 4, then 28 (Datalog in a database) |
+| make slow rules fast | 2, 7, 28, then 29 (joins) |
 | reason about definitions, not data | 12 (subsumption) |
 | decide who may do what | 4, 17, then 20 (authorization) |
 | analyse code | 2, 3, 7, then 21 (program analysis) |
@@ -275,6 +278,7 @@ a given purpose.
 26. [Finding rules by selection: provenance tells the search why](26-synthesis.md)
 27. [Validating rules: which rule is wrong, and would anyone notice](27-validating-rules.md)
 28. [Datalog in a database: take the rules to the data](28-datalog-in-a-database.md)
+29. [Making it fast: count what a join goes through](29-making-it-fast.md)
 
 Five groupings worth knowing about, because each is a single idea told
 across several lessons: **3, 6 and 13** share one thesis (finish a

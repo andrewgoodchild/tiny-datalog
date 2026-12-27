@@ -190,6 +190,7 @@ much larger territory than the one science fiction warned us about.
 | 1983 → today | interval relations; valid, transaction and bitemporal time | Lesson 23 |
 | 2024 → today | memory for language-model agents: extracted facts, derived beliefs | Lesson 24 |
 | 1999 → today | recursion in SQL; Datalog compiled to it (Logica, DLSQL, SNaQL) | Lesson 28 · `database.py` |
+| 2008 → today | worst-case optimal joins: the AGM bound, Leapfrog Triejoin, Generic Join | Lesson 29 · `genericjoin.py` |
 
 The repository is small on purpose, every algorithm named above is
 implemented in readable standard-library Python, and every example in

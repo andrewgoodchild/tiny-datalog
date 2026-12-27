@@ -412,16 +412,36 @@ be defended.
 - P. Subotić, H. Jordan, L. Chang, A. Fekete and B. Scholz, *Automatic
   Index Selection for Large-Scale Datalog Computation*, PVLDB 12(2),
   2018 — how Soufflé chooses the fewest indexes that
-  cover every lookup; `lookups()` in `plan.py` makes no such effort.
+  cover every lookup. Lesson 29 does the same in `indexes.py`.
 - SQLite, *The WITH Clause* (sqlite.org/lang_with.html) and *Datatypes
   In SQLite* (sqlite.org/datatype3.html) — what a recursive query may
   contain, and what a declared type does to a comparison.
 - *How DuckDB Runs Recursive CTEs Faster*, duckdb.org, 25 August 2026 —
   the frontier of a linear recursive query as semi-naive evaluation's
   delta.
+
+## Lesson 29 — making it fast
+
 - H. Q. Ngo, C. Ré and A. Rudra, *Skew Strikes Back: New Developments
-  in the Theory of Join Algorithms*, SIGMOD Record 42(4), 2013 —
-  worst-case optimal joins, and why the triangle needs one.
+  in the Theory of Join Algorithms*, SIGMOD Record 42(4), 2013 (arXiv
+  1310.3314) — the triangle, the power of two choices, and Generic
+  Join, the algorithm of `genericjoin.py`.
+- A. Atserias, M. Grohe and D. Marx, and T. Veldhuizen, cited under
+  lesson 7 — the bound, and Leapfrog Triejoin.
+- Y. R. Wang, M. Willsey and D. Suciu, *Free Join: Unifying Worst-Case
+  Optimal and Traditional Joins*, 2023 (arXiv 2301.10841) — when each
+  kind of join wins, measured.
+- M. Freitag, M. Bandle, T. Schmidt, A. Kemper and T. Neumann, *Adopting
+  Worst-Case Optimal Joins in Relational Database Systems*, PVLDB
+  13(11), 2020 — both kinds in one system, Umbra.
+- M. Yannakakis, *Algorithms for Acyclic Database Schemes*, VLDB 1981 —
+  why a query without cycles needs none of this.
+- R. P. Dilworth, *A Decomposition Theorem for Partially Ordered Sets*,
+  Annals of Mathematics 51(1), 1950 — the fewest chains.
+- P. Subotić and colleagues, and *FlowLog*, cited under lesson 28 —
+  index selection, and the experiment with 91 join orders.
+- SQLite, *ANALYZE* (sqlite.org/lang_analyze.html) and *The SQLite Query
+  Optimizer Overview* (sqlite.org/optoverview.html).
 
 ## Elsewhere
 

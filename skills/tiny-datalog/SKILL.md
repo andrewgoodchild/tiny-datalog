@@ -123,6 +123,12 @@ with the same head mean "or".
   so ask before pointing it at a database you do not own. Rows with a
   NULL are left out, with a warning worth passing on. See
   `lessons/28-datalog-in-a-database.md`.
+- **A slow program:** `python3 database.py program.dl --work` prints the
+  rows each join went through, busiest rule first. Many more rows than
+  `found` is the join's fault; many more `found` than facts is the
+  rule's, and splitting it (project early) usually cures it. For rules
+  whose body is a cycle, such as a triangle, try
+  `datalog.py --engine generic`. See `lessons/29-making-it-fast.md`.
 - **Cost and confidence:** weight facts with `@ w` and run
   `semiring.py --semiring minplus|viterbi|why` (positive programs).
 
