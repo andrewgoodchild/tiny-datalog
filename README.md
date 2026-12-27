@@ -173,7 +173,7 @@ tool.
 
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog && cd tiny-datalog
-python3 tests.py        # 641 tests; -j 4 runs 4 at a time
+python3 tests.py        # 644 tests; -j 4 runs 4 at a time
 ```
 
 The lessons, exercises and example programs come with the repository, not
@@ -223,7 +223,8 @@ out. What the Python answers is checked by a program that is itself proved
 right in Lean: if it accepts an engine's answers, none is wrong and none is
 missing. `python3 proofs/check.py program.dl` asks it about all seven
 engines, and CI does so for programs from the lessons and for random
-ones. It covers `not`, comparisons and stratified aggregates.
+ones. It covers `not`, comparisons, stratified aggregates and integrity
+constraints.
 [proofs/](https://github.com/andrewgoodchild/tiny-datalog/blob/main/proofs/README.md)
 says what is proved for each lesson, what each proof assumes, and what is
 left out.

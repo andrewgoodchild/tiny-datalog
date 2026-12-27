@@ -22,9 +22,6 @@ Parked for now: the REPL and the step-through debugger.
   the whole package, so it runs by hand, not in CI. At 0.7.0 it caught
   91%; most survivors are equivalent mutants or CLI printing. Running
   it on just the modules a pull request touches would fit in CI.
-- **CI that survives a bad download.** The `proofs` job fetches the Lean
-  installer on every run, and went red once because the server answered
-  503. A retry, or a cached toolchain, would do.
 - **Indexes and join planning.** Every join is a nested loop and runs
   strictly left to right (README, [lesson 17](lessons/17-writing-rules.md)),
   except in the `sql` engine, where SQLite plans it (lesson 28), and in
@@ -37,10 +34,9 @@ Parked for now: the REPL and the step-through debugger.
 
 - **More for the proved checker.** `proofs/check.py` has the engines'
   answers checked by a program proved right in Lean
-  ([proofs/](proofs/README.md)). It leaves out integrity constraints,
-  though "no counterexample" is one more join that finds nothing. It
-  refuses `min` and `max` through recursion, whose meaning
-  ([lesson 15](lessons/15-tabling.md)) has no proof here yet. And only `tests/test_checker.py` uses it: the
+  ([proofs/](proofs/README.md)). It refuses `min` and `max` through
+  recursion, whose meaning ([lesson 15](lessons/15-tabling.md)) has no
+  proof here yet. And only `tests/test_checker.py` uses it: the
   conformance corpus could go through it as well.
 - **More theorems.** The README in `proofs/` lists those left out and
   why. The nearest: Backward/Forward (lesson 10), termination under weak

@@ -118,18 +118,23 @@ class CheckerTests(unittest.TestCase):
         return self.checker.check(
             clauses, derived(clauses) if answers is None else answers)
 
+    def all_right(self, clauses, name):
+        """The verdict on an engine's answers and counterexamples."""
+        engine = ENGINES[name](clauses)
+        return self.checker.check(clauses, check.all_answers(engine, clauses),
+                                  engine.counterexamples())
+
     def test_every_engine_on_programs_of_the_course(self):
         for name in ("family", "reachability", "same-generation", "even-odd",
                      "tweety", "lending", "access", "points-to", "taint",
                      "left-recursive", "bounded-arithmetic", "triangles",
                      "kg", "spending", "packages", "employment",
-                     "employment-bitemporal", "kg-sameas"):
+                     "employment-bitemporal", "kg-sameas",
+                     "lending-checked", "lending-draft2-checked", "memory"):
             clauses = parse(load(name + ".dl"))
             for engine in ENGINES:
                 with self.subTest(program=name, engine=engine):
-                    self.assertEqual(
-                        self.verdict(clauses, derived(clauses, engine)),
-                        "right")
+                    self.assertEqual(self.all_right(clauses, engine), "right")
 
     def test_every_engine_on_random_programs(self):
         rng = random.Random(31)
@@ -138,9 +143,7 @@ class CheckerTests(unittest.TestCase):
             for engine in ENGINES:
                 with self.subTest(engine=engine,
                                   program="\n".join(map(str, clauses))):
-                    self.assertEqual(
-                        self.verdict(clauses, derived(clauses, engine)),
-                        "right")
+                    self.assertEqual(self.all_right(clauses, engine), "right")
 
     def test_one_fact_more_or_less_is_never_right(self):
         """There is one right set of answers, so any other is refused."""
@@ -176,9 +179,7 @@ class CheckerTests(unittest.TestCase):
                     continue            # sql has integers of 64 bits
                 with self.subTest(engine=engine,
                                   program="\n".join(map(str, clauses))):
-                    self.assertEqual(
-                        self.verdict(clauses, derived(clauses, engine)),
-                        "right")
+                    self.assertEqual(self.all_right(clauses, engine), "right")
 
     def test_the_nearest_wrong_value_is_refused(self):
         """An aggregate one off, or off by the last digit of a float."""
@@ -235,6 +236,59 @@ class CheckerTests(unittest.TestCase):
                 self.assertRegex(
                     self.verdict(text % func, {"p": {(1,), ("a",)},
                                                "n": claimed}), "^no: ")
+
+    def test_a_counterexample_more_or_less_is_refused(self):
+        rng = random.Random(36)
+        refused = kept = 0
+        for _ in range(FUZZ.iterations(300)):
+            clauses = random_program(rng)
+            constraints = [c for c in clauses if c.constraint]
+            if not constraints:
+                continue
+            engine = ENGINES["seminaive"](clauses)
+            answers = check.all_answers(engine, clauses)
+            found = engine.counterexamples()
+            kept += not found
+            if found and rng.random() < 0.5:
+                (c, some), = found
+                some = list(some)
+                some.remove(rng.choice(some))
+                wrong = [(c, some)]
+            else:
+                c, = constraints
+                some = list(dict(found).get(c, ()))
+                new = {a.name: rng.choice("abcd") for lit in c.body
+                       for a in lit.atom.args if isinstance(a, check.Var)}
+                if new in some:
+                    continue
+                wrong = [(c, some + [new])]
+            refused += 1
+            with self.subTest(program="\n".join(map(str, clauses))):
+                self.assertEqual(
+                    self.checker.check(clauses, answers, found), "right")
+                self.assertEqual(
+                    self.checker.check(clauses, answers, wrong),
+                    "no: the counterexamples of constraint 1 are not as listed")
+        self.assertGreater(refused, 80)
+        self.assertGreater(kept, 20)
+
+    def test_which_constraint_is_wrong(self):
+        clauses = parse("p(1). p(2). q :- p(3). :- p(X), X > 5. :- p(_). "
+                        ":- not q, p(1). :- p(X), p(Y), X < Y.")
+        answers = derived(clauses)
+        found = ENGINES["seminaive"](clauses).counterexamples()
+        self.assertEqual([len(some) for _c, some in found], [2, 1, 1])
+        self.assertEqual(self.checker.check(clauses, answers, found), "right")
+        for i, k in enumerate((2, 3, 4)):
+            self.assertRegex(
+                self.checker.check(clauses, answers, found[:i] + found[i+1:]),
+                "constraint %d are not as listed" % k)
+
+    def test_constraints_are_checked_only_if_reported(self):
+        self.assertEqual(self.verdict("p(1). :- p(X)."), "right")
+        clauses = parse("p(1). :- p(X).")
+        self.assertRegex(self.checker.check(clauses, derived(clauses), []),
+                         "^no: the counterexamples")
 
     def test_what_a_refusal_says(self):
         text = PATHS + "edge(a, b). edge(b, c)."

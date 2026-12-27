@@ -16,10 +16,12 @@ right answers are refused; wrong ones are not accepted.
 What has to be believed besides Lean is that the program and the answers
 arrive as they are: `claim` below, and Main.lean, which reads them.
 
+An engine also reports the counterexamples of each integrity constraint,
+and the checker sees that those are all there are and that each is one.
+
 Not covered: aggregates that are not stratified (`arrive(C, min(T))` read
 by its own rules, which only some engines take), and sums of integers so
-large that a float among them has them rounded.  Integrity constraints
-are left out, since they change no answer."""
+large that a float among them has them rounded."""
 
 import argparse
 import json
@@ -65,10 +67,14 @@ class Checker:
         self.process.stdout.close()
         self.process.wait()
 
-    def check(self, clauses, answers):
+    def check(self, clauses, answers, found=None):
         """"right", "stable" (consistent, but the program is not
-        stratified, so there may be other answers), or "no: ..."."""
-        self.process.stdin.write(json.dumps(claim(clauses, answers)) + "\n")
+        stratified, so there may be other answers), or "no: ...".
+
+        `found` is what an engine's counterexamples() gives.  Without it
+        the answers are checked and the constraints are not."""
+        self.process.stdin.write(
+            json.dumps(claim(clauses, answers, found)) + "\n")
         self.process.stdin.flush()
         verdict = self.process.stdout.readline().strip()
         if not verdict or verdict.startswith("error"):
@@ -112,9 +118,19 @@ def _fill(atom, s):
                  for a in atom.args)
 
 
-def claim(clauses, answers):
+def _body(rule):
+    pos, neg, tests = _split(rule)
+    return [[_atom(a) for a in pos], [_atom(a) for a in neg],
+            [[c.pred] + _atom(c)[1] for c in tests]]
+
+
+def _values(s):
+    return {x: _value(v) for x, v in s.items()}
+
+
+def claim(clauses, answers, found=None):
     """What Main.lean reads."""
-    rules, _constraints = split_constraints(clauses)
+    rules, constraints = split_constraints(clauses)
     # those with an aggregate last, so that the others keep their numbers
     rules.sort(key=lambda rule: aggregate_of(rule.head) is not None)
     try:
@@ -126,9 +142,7 @@ def claim(clauses, answers):
         level = {}
     plain, folds = [], []
     for rule in rules:
-        pos, neg, tests = _split(rule)
-        body = [[_atom(a) for a in pos], [_atom(a) for a in neg],
-                [[c.pred] + _atom(c)[1] for c in tests]]
+        body = _body(rule)
         agg = aggregate_of(rule.head)
         if agg:
             i, func, var = agg
@@ -142,10 +156,13 @@ def claim(clauses, answers):
     reasons.update(((pred, tup), (len(rules), {}))
                    for pred, tups in answers.items() for tup in tups
                    if (pred, tup) not in reasons)
+    broken = dict(found or ())      # those not broken are not in it
     return {"rules": plain, "folds": folds, "level": level, "answers": [
-        [pred, [_value(v) for v in tup], k,
-         {x: _value(v) for x, v in s.items()}]
-        for (pred, tup), (k, s) in reasons.items()]}
+        [pred, [_value(v) for v in tup], k, _values(s)]
+        for (pred, tup), (k, s) in reasons.items()],
+        "constraints": [] if found is None else [
+            _body(c) + [[_values(s) for s in broken.get(c, ())]]
+            for c in constraints]}
 
 
 def order(rules, answers):
@@ -257,11 +274,16 @@ def main(argv=None):
                 for name in [args.engine] if args.engine else ENGINES:
                     if not ENGINES[name].handles(clauses):
                         continue
-                    answers = all_answers(ENGINES[name](clauses), clauses)
-                    verdict = checker.check(clauses, answers)
+                    engine = ENGINES[name](clauses)
+                    answers = all_answers(engine, clauses)
+                    found = engine.counterexamples()
+                    verdict = checker.check(clauses, answers, found)
                     failed += verdict != "right"
-                    print("%s: %s: %d facts: %s" % (
-                        path, name, sum(map(len, answers.values())), verdict))
+                    n = sum(c.constraint for c in clauses)
+                    print("%s: %s: %d facts%s: %s" % (
+                        path, name, sum(map(len, answers.values())),
+                        ", %d of %d constraints broken" % (len(found), n)
+                        if n else "", verdict))
             except DatalogError as exc:
                 print("%s: skipped: %s" % (path, str(exc).split("\n")[0]))
     return 1 if failed else 0
