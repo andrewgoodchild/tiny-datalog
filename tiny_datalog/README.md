@@ -78,7 +78,8 @@ core.py         the language every module shares: AST, parser, safety
 programs/       teaching programs, named for what they model
 lessons/        getting started, glossary, and lessons 0–30
 exercises/      worked answers, run by the tests
-proofs/         the lessons' theorems, proved in Lean 4 (nothing else
+proofs/         the lessons' theorems, proved in Lean 4, and a checker
+                for the engines' answers built on them (nothing else
                 needs it)
 cases/          golden test cases; add one without writing Python
 skills/         an Agent Skill that teaches coding agents to use the engine

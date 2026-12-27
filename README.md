@@ -173,7 +173,7 @@ tool.
 
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog && cd tiny-datalog
-python3 tests.py        # 621 tests; -j 4 runs 4 at a time
+python3 tests.py        # 635 tests; -j 4 runs 4 at a time
 ```
 
 The lessons, exercises and example programs come with the repository, not
@@ -216,9 +216,14 @@ proof with a gap. A hundred short theorems cover 28 of the lessons: every
 stratified program finishes; every way of stratifying one gives the same
 answers; semi-naive evaluation and magic sets lose nothing; a repaired
 answer is the one evaluating again would give. They use no library, and
-`cd proofs && lake build --wfail` checks them in seconds. The proofs are
-about the algorithms, not the Python that carries them out, which is what
-the tests are for.
+`cd proofs && lake build --wfail` checks them in seconds.
+
+The proofs are about the algorithms, not the Python that carries them
+out. What the Python answers is checked by a program that is itself proved
+right in Lean: if it accepts an engine's answers, none is wrong and none is
+missing. `python3 proofs/check.py program.dl` asks it about all seven
+engines, and CI does so for programs from the lessons and for random
+ones. It does not cover aggregates yet.
 [proofs/](https://github.com/andrewgoodchild/tiny-datalog/blob/main/proofs/README.md)
 says what is proved for each lesson, what each proof assumes, and what is
 left out.
