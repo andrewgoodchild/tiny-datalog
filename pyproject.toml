@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tiny-datalog"
-version = "0.11.0"
+version = "0.12.0"
 description = "A Datalog toolkit in plain Python: seven engines, tools for checking rules, Datalog inside SQLite, and a course that explains it all"
 readme = "README.md"
 license = "MIT"
