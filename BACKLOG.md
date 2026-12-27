@@ -35,13 +35,13 @@ Parked for now: the REPL and the step-through debugger.
 
 ## Proofs
 
-- **Answers checked by a proved checker.** `proofs/` covers the
-  algorithms, not the code. A checker written and proved in Lean could
-  take a program and the answers a Python engine gave, and say whether
-  they are right: each fact follows from ones with a smaller stamp, and
-  no rule gives anything more. That would cover every engine at once, for
-  the runs it is shown. Tantow and colleagues did it for Nemo
-  ([references](lessons/references.md#proofs-in-lean)).
+- **More for the proved checker.** `proofs/check.py` has the engines'
+  answers checked by a program proved right in Lean
+  ([proofs/](proofs/README.md)). It refuses aggregates: a group's value
+  has to be shown to come from every member, once each. It leaves out
+  integrity constraints, though "no counterexample" is one more join that
+  finds nothing. And only `tests/test_checker.py` uses it: the
+  conformance corpus could go through it as well.
 - **More theorems.** The README in `proofs/` lists those left out and
   why. The nearest: Backward/Forward (lesson 10), termination under weak
   acyclicity (lesson 22), and the propagating variant of defeasible logic

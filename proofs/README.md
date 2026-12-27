@@ -78,14 +78,53 @@ Lessons 0, 19 and 24 have no file. They tell the history, compare
 neighbours, and put earlier lessons to work, and claim nothing new that a
 proof could settle.
 
+## Checking an engine's answers
+
+The proofs above are about algorithms. [Checker.lean](Checker.lean) is
+about answers. It takes a program and what some engine says follows from
+it, and
+
+```lean
+theorem accepted_answers_are_right {c : Claim} (h : c.accepts = true) :
+    ∀ f, c.has f = true ↔ Negation.eval (meaning c.rules) c.levelOf f
+```
+
+says that if it accepts, those are the right answers, with none missing
+and none too many. It never asks how the engine found them, so one proof
+serves all seven:
+
+```sh
+cd proofs && lake build && cd ..
+python3 proofs/check.py programs/family.dl
+python3 proofs/check.py programs/family.dl --engine magic
+```
+
+It checks two things. Every answer must follow by some rule from answers
+listed before it, which is lesson 30's idea and uses its theorem,
+`kept_hold`. And running every rule once more must give nothing new. The
+first says that nothing is wrong and the second that nothing is missing.
+[check.py](check.py) works out the order and a rule for each fact, which
+takes a search, and the search needs no proof. If it goes wrong, right
+answers are refused, and wrong ones are still not accepted.
+
+CI runs it on programs from the lessons, on random ones, and on a stored
+database after each of many repairs (`tests/test_checker.py`). It also
+changes one fact in right answers, and sees them refused. For a program
+that is not stratified, `consistent_stable` is what remains: the answers
+are a stable model (lesson 5), and there may be others.
+
 ## What is not
 
-**The Python.** These are proofs about the algorithms, as the lessons
-describe them. They do not say that `tiny_datalog/magic.py` carries out
-the rewriting proved in `MagicSets.lean`. A slip in the code is for the
-test suite to find, by running every engine against the others on random
-programs. The two answer different questions: could the method be wrong,
-and did we write it down right?
+**The Python.** Nothing here says that `tiny_datalog/magic.py` always
+carries out the rewriting proved in `MagicSets.lean`. The checker says
+that an answer it gave is right, one run at a time. A slip in the code
+shows when a run that is checked goes through it.
+
+**What the checker takes on trust.** Lean, its compiler included. And the
+way in: that `check.py` and [Main.lean](Main.lean) hand over the program
+and the answers as they are. Both are short, and nothing in them is
+proved. It covers rules, `not` and comparisons. Aggregates are refused,
+and integrity constraints are left out, since they change no answer.
 
 **What "every program finishes" takes for granted.**
 `stratified_terminates` covers `not`, comparisons and aggregates, as the
@@ -110,6 +149,6 @@ would be false.
 - *They are false*: that FOIL finds a good rule whenever there is one
   (25).
 
-[Tantow and others](../lessons/references.md#proofs-in-lean) do what this
-folder does not: check the answers of a real Datalog engine, one run at a
-time, with a checker that is itself proved correct.
+[Tantow and others](../lessons/references.md#proofs-in-lean) had the idea
+of checking a real Datalog engine's answers with a checker that is itself
+proved correct, before this folder did.

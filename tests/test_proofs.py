@@ -67,7 +67,8 @@ class ProofTests(unittest.TestCase):
                     self.assertIn("/%s.lean)" % name, self.sections[n][0][0])
 
     def test_no_proof_has_a_hole(self):
-        for name, text in sorted(self.files.items()):
+        files = {**self.files, "Checker": read("proofs", "Checker.lean")}
+        for name, text in sorted(files.items()):
             with self.subTest(file=name):
                 self.assertNotRegex(
                     text, r"\b(sorry|admit|native_decide|unsafe)\b|^axiom\b")

@@ -1,6 +1,13 @@
 name = "proofs"
-defaultTargets = ["Proofs"]
+defaultTargets = ["Proofs", "check"]
 
 [[lean_lib]]
 name = "Proofs"
 globs = ["Proofs.+"]
+
+[[lean_lib]]
+name = "Checker"
+
+[[lean_exe]]
+name = "check"
+root = "Main"

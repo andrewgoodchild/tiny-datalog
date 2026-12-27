@@ -89,6 +89,10 @@ jobs:
         with:
           lake-package-directory: proofs
           build-args: "--wfail"
+      # and the checker built from them, on every engine's answers
+      - run: python3 tests.py CheckerTests
+        env:
+          TINY_DATALOG_CHECKER: "1"
 
   # Answers checked against engines this repo did not write: the
   # datalog-conformance corpus (Souffle, Nemo, Crepe), through all seven
