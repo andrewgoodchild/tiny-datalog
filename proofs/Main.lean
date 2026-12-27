@@ -7,10 +7,14 @@ One claim to a line of standard input, as JSON; one verdict to a line of
 standard output.  `check.py` writes the claims.  A claim is
 
     {"rules": [[HEAD, [ATOM...], [ATOM...], [[OP, TERM, TERM]...]]...],
+     "folds": [[PREDICATE, [TERM...], FUNCTION, VARIABLE, [TERM...],
+                [ATOM...], [ATOM...], [[OP, TERM, TERM]...]]...],
      "level": {PREDICATE: NUMBER...},
      "answers": [[PREDICATE, [VALUE...], RULE, {VARIABLE: VALUE...}]...]}
 
-with the answers in the order of their proofs.  An ATOM is [PREDICATE,
+with the answers in the order of their proofs.  `folds` are the rules
+with an aggregate, `FUNCTION(VARIABLE)`, between the other arguments of
+the head; an answer that one gives has any number for its RULE.  An ATOM is [PREDICATE,
 [TERM...]], a TERM is ["X"] for a variable or a VALUE, and a VALUE is a
 string or {"n": NUMERATOR, "d": DENOMINATOR}.
 
@@ -27,8 +31,7 @@ def value (j : Json) : Except String Value :=
     let n ← (← j.getObjVal? "n").getInt?
     let d ← (← j.getObjVal? "d").getNat?
     if d = 0 then throw "a denominator is 0"
-    let g := Nat.gcd n.natAbs d         -- equal numbers must be equal values
-    pure (.num (n / g) (d / g))
+    pure (.num (mkRat n d))
 
 def term (j : Json) : Except String (Term Value) :=
   match j with
@@ -52,11 +55,29 @@ def comparison (j : Json) : Except String (Op × Term Value × Term Value) := do
   | "!=" => pure (.ne, a, b)
   | _ => throw s!"unknown comparison {op}"
 
+def body (pos neg compare : Array Json) : Except String Body := do
+  pure { pos := (← pos.mapM atom).toList, neg := (← neg.mapM atom).toList,
+         compare := (← compare.mapM comparison).toList }
+
 def rule (j : Json) : Except String CRule := do
-  let .arr #[head, .arr pos, .arr neg, .arr cmp] := j
+  let .arr #[head, .arr pos, .arr neg, .arr compare] := j
     | throw s!"not a rule: {j.compress}"
-  pure { head := ← atom head, pos := (← pos.mapM atom).toList,
-         neg := (← neg.mapM atom).toList, compare := (← cmp.mapM comparison).toList }
+  pure { ← body pos neg compare with head := ← atom head }
+
+def func : String → Except String Func
+  | "count" => pure .count
+  | "sum" => pure .sum
+  | "min" => pure .min
+  | "max" => pure .max
+  | f => throw s!"unknown aggregate {f}"
+
+def fold (j : Json) : Except String CFold := do
+  let .arr #[.str pred, .arr before, .str f, .str over, .arr after,
+      .arr pos, .arr neg, .arr compare] := j
+    | throw s!"not a rule with an aggregate: {j.compress}"
+  pure { ← body pos neg compare with
+         pred, before := (← before.mapM term).toList, func := ← func f, over,
+         after := (← after.mapM term).toList }
 
 def answer (age : Nat) (j : Json) : Except String (Fact Value × Why) := do
   let .arr #[.str p, .arr args, k, .obj vals] := j | throw s!"not an answer: {j.compress}"
@@ -66,6 +87,7 @@ def answer (age : Nat) (j : Json) : Except String (Fact Value × Why) := do
 def claim (line : String) : Except String Claim := do
   let j ← Json.parse line
   let rules ← (← j.getObjVal? "rules").getArr?
+  let folds ← (← j.getObjVal? "folds").getArr?
   let level ← (← j.getObjVal? "level").getObj?
   let answers ← (← j.getObjVal? "answers").getArr?
   let mut levels := ∅
@@ -75,25 +97,34 @@ def claim (line : String) : Except String Claim := do
   for h : i in [0:answers.size] do
     let (f, w) ← answer i answers[i]
     facts := facts.insert f w
-  pure { rules := (← rules.mapM rule).toList, level := levels, answers := facts }
+  pure { rules := (← rules.mapM rule).toList, folds := (← folds.mapM fold).toList,
+         level := levels, answers := facts }
 
 def Value.show : Value → String
-  | .num n 1 => toString n
-  | .num n d => s!"{n}/{d}"
+  | .num q => if q.den = 1 then toString q.num else s!"{q.num}/{q.den}"
   | .str s => s
 
 def Fact.show (f : Fact Value) : String :=
   s!"{f.1}({", ".intercalate (f.2.map Value.show)})"
 
-/-- `right` and `stable` are the two theorems at the end of Checker.lean. -/
+/-- What to say of a claim that is not consistent. -/
+def complaint (c : Claim) : String :=
+  let ix := c.index
+  let rs := c.folded ix
+  match c.unsupported rs with
+  | some f => s!"no: nothing older gives {Fact.show f}"
+  | none => match c.unfinished ix rs with
+    | some (p, n) => s!"no: an answer is missing from {p}/{n}"
+    | none => "no"
+
+/-- `right` is `accepted_answers_are_right`, and `stable` is
+    `consistent_stable`. -/
 def verdict (c : Claim) : String :=
-  if c.accepts then "right"
-  else if c.consistent then "stable"
-  else match c.unsupported with
-    | some f => s!"no: nothing older gives {Fact.show f}"
-    | none => match c.unfinished with
-      | some r => s!"no: an answer is missing from {r.head.pred}/{r.head.args.length}"
-      | none => "no"
+  if c.consistent then
+    if c.stratified then "right"
+    else if c.folds.isEmpty then "stable"
+    else "no: an aggregate is not stratified"
+  else complaint c
 
 def main : IO UInt32 := do
   let input ← IO.getStdin

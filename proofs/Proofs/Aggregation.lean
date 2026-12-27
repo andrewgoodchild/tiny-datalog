@@ -108,4 +108,76 @@ theorem more_facts_fewer_answers :
     have := ((means_minimum hN 5).mp h).2 3 (.inr rfl)
     omega
 
+/-! ## Any aggregate, not only `min` -/
+
+/-- A program whose rules may look at the finished answers, `M`, and
+    depend on what they see: a `not`, a comparison with a total, a count.
+    Once `M` has been looked at, the rules left are ordinary ones. -/
+abbrev Reading (F : Type) := DB F → Program F
+
+/-- `M` gives itself back: what `Stable` says when `not` is all there
+    is to look at. -/
+def Settled (P : Reading F) (M : DB F) : Prop :=
+  ∀ f, M f ↔ Holds (P M) f
+
+/-- Stratified: what a rule looks up in `M` is in lower strata, so
+    changing `M` anywhere else leaves the rule as it was. -/
+structure Stratified (P : Reading F) (level : F → Nat) : Prop where
+  body : ∀ M r, P M r → ∀ a ∈ r.body, level a ≤ level r.head
+  read : ∀ M N r, P M r → (∀ g, level g < level r.head → (M g ↔ N g)) → P N r
+
+/-- `Negation.lower`, for anything that reads finished strata. -/
+theorem lower {P : Reading F} {level : F → Nat} (h : Stratified P level) {M N : DB F} {f : F}
+    (d : Holds (P M) f) :
+    (∀ g, level g < level f → (M g ↔ N g)) → Holds (P N) f := by
+  induction d with
+  | rule r hr _ ih =>
+    exact fun same => .rule r (h.read M N r hr same) fun b hb =>
+      ih b hb fun g hg => same g (Nat.lt_of_lt_of_le hg (h.body M r hr b hb))
+
+/-- **Aggregates leave a stratified program with one meaning**, whatever
+    they work out, since all they read is settled first. -/
+theorem one_meaning {P : Reading F} {level : F → Nat} (h : Stratified P level) {M N : DB F}
+    (hM : Settled P M) (hN : Settled P N) : ∀ f, M f ↔ N f := by
+  have key : ∀ n, ∀ f, level f < n → (M f ↔ N f) := by
+    intro n
+    induction n with
+    | zero => exact fun f hf => absurd hf (Nat.not_lt_zero _)
+    | succ n ih =>
+      intro f hf
+      have low : ∀ g, level g < level f → (M g ↔ N g) :=
+        fun g hg => ih g (Nat.lt_of_lt_of_le hg (Nat.le_of_lt_succ hf))
+      rw [hM f, hN f]
+      exact ⟨fun d => lower h d low, fun d => lower h d fun g hg => (low g hg).symm⟩
+  exact fun f => key _ f (Nat.lt_succ_self _)
+
+/-- The engine: a stratum at a time, reading the ones below. -/
+def upTo (P : Reading F) (level : F → Nat) : Nat → DB F
+  | 0 => fun _ => False
+  | n+1 => fun f => level f ≤ n ∧ Holds (P (upTo P level n)) f
+
+def eval (P : Reading F) (level : F → Nat) : DB F :=
+  fun f => upTo P level (level f + 1) f
+
+/-- What it computes is that meaning. -/
+theorem eval_settled {P : Reading F} {level : F → Nat} (h : Stratified P level) :
+    Settled P (eval P level) := by
+  have key : ∀ n, ∀ m, m ≤ n → ∀ f, level f < m →
+      (upTo P level m f ↔ Holds (P (eval P level)) f) := by
+    intro n
+    induction n with
+    | zero => intro m hm f hf; omega
+    | succ n ih =>
+      intro m hm f hf
+      cases m with
+      | zero => omega
+      | succ m =>
+        have low : ∀ g, level g < level f →
+            (upTo P level m g ↔ eval P level g) := fun g hg => by
+          rw [ih m (by omega) g (by omega)]
+          exact (ih (level g + 1) (by omega) g (by omega)).symm
+        exact ⟨fun d => lower h d.2 low,
+          fun d => ⟨by omega, lower h d fun g hg => (low g hg).symm⟩⟩
+  exact fun f => key _ _ (Nat.le_refl _) f (Nat.lt_succ_self _)
+
 end Datalog.Aggregation

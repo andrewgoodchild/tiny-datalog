@@ -37,10 +37,10 @@ Parked for now: the REPL and the step-through debugger.
 
 - **More for the proved checker.** `proofs/check.py` has the engines'
   answers checked by a program proved right in Lean
-  ([proofs/](proofs/README.md)). It refuses aggregates: a group's value
-  has to be shown to come from every member, once each. It leaves out
-  integrity constraints, though "no counterexample" is one more join that
-  finds nothing. And only `tests/test_checker.py` uses it: the
+  ([proofs/](proofs/README.md)). It leaves out integrity constraints,
+  though "no counterexample" is one more join that finds nothing. It
+  refuses `min` and `max` through recursion, whose meaning
+  ([lesson 15](lessons/15-tabling.md)) has no proof here yet. And only `tests/test_checker.py` uses it: the
   conformance corpus could go through it as well.
 - **More theorems.** The README in `proofs/` lists those left out and
   why. The nearest: Backward/Forward (lesson 10), termination under weak

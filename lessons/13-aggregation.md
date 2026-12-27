@@ -135,9 +135,13 @@ the least of {5} and not of {5, 3}. No program without `not` can do that
 ([`Holds.mono`](../proofs/Proofs/Basic.lean)), which is the whole reason
 a group must be finished before it is summarised. Nothing here is hard.
 The proof is useful for turning "negation in disguise" from a figure of
-speech into a statement that can be checked. `count` and `sum` lose
-answers in the same way, but writing them with `not` takes an ordering
-on the facts, so only `min` is done.
+speech into a statement that can be checked. Writing `count` or `sum`
+with `not` takes an ordering on the facts, so the proof for them goes
+another way and does not ask what the aggregate computes. All it needs is
+that whatever a rule looks up is in a lower stratum. Then lesson 3's
+argument works unchanged, and every stratified program with aggregates
+has one meaning
+([`one_meaning`](../proofs/Proofs/Aggregation.lean)).
 
 ## Exercises
 

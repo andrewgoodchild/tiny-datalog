@@ -16,8 +16,10 @@ right answers are refused; wrong ones are not accepted.
 What has to be believed besides Lean is that the program and the answers
 arrive as they are: `claim` below, and Main.lean, which reads them.
 
-Aggregates are not covered yet, and neither are integrity constraints:
-those are left out, since they change no answer."""
+Not covered: aggregates that are not stratified (`arrive(C, min(T))` read
+by its own rules, which only some engines take), and sums of integers so
+large that a float among them has them rounded.  Integrity constraints
+are left out, since they change no answer."""
 
 import argparse
 import json
@@ -34,6 +36,7 @@ from tiny_datalog.core import (                             # noqa: E402
     Atom, Const, DatalogError, Var, aggregate_of, cli, holds,
     is_comparison, match, parse, read_program, split_constraints,
     stratify, validate)
+from tiny_datalog.datalog import _fold                      # noqa: E402
 from tiny_datalog.engines import ENGINES                    # noqa: E402
 
 BINARY = os.path.join(HERE, ".lake", "build", "bin", "check")
@@ -112,25 +115,34 @@ def _fill(atom, s):
 def claim(clauses, answers):
     """What Main.lean reads."""
     rules, _constraints = split_constraints(clauses)
-    for rule in rules:
-        if aggregate_of(rule.head):
-            raise Uncovered("the checker does not cover aggregates: %s" % rule)
+    # those with an aggregate last, so that the others keep their numbers
+    rules.sort(key=lambda rule: aggregate_of(rule.head) is not None)
     try:
         level = stratify(rules)
-    except DatalogError:
+    except DatalogError as exc:
+        if rules and aggregate_of(rules[-1].head):
+            raise Uncovered("the checker covers aggregates only where they "
+                            "are stratified: %s" % exc)
         level = {}
-    written = []
+    plain, folds = [], []
     for rule in rules:
         pos, neg, tests = _split(rule)
-        written.append([
-            _atom(rule.head), [_atom(a) for a in pos], [_atom(a) for a in neg],
-            [[c.pred] + _atom(c)[1] for c in tests]])
+        body = [[_atom(a) for a in pos], [_atom(a) for a in neg],
+                [[c.pred] + _atom(c)[1] for c in tests]]
+        agg = aggregate_of(rule.head)
+        if agg:
+            i, func, var = agg
+            pred, args = rule.head.pred, rule.head.args
+            folds.append([pred, _atom(Atom(pred, args[:i]))[1], func, var.name,
+                          _atom(Atom(pred, args[i + 1:]))[1]] + body)
+        else:
+            plain.append([_atom(rule.head)] + body)
     reasons = order(rules, answers)
     # a fact without a reason gets the number of no rule, to be refused
     reasons.update(((pred, tup), (len(rules), {}))
                    for pred, tups in answers.items() for tup in tups
                    if (pred, tup) not in reasons)
-    return {"rules": written, "level": level, "answers": [
+    return {"rules": plain, "folds": folds, "level": level, "answers": [
         [pred, [_value(v) for v in tup], k,
          {x: _value(v) for x, v in s.items()}]
         for (pred, tup), (k, s) in reasons.items()]}
@@ -139,14 +151,19 @@ def claim(clauses, answers):
 def order(rules, answers):
     """{fact: (rule number, substitution)}, each fact after those its rule
     needs: forward chaining that may only find what was claimed, and looks
-    up every `not` in the whole claim.  A claimed fact that is not here
-    has no proof from the others."""
+    up every `not`, and every group of an aggregate, in the whole claim.
+    A claimed fact that is not here has no proof from the others."""
     reasons, queue = {}, deque()
     index = defaultdict(list)       # (pred, place, value), or (pred,): tuples
     bodies = [_split(rule) for rule in rules]
     reads = defaultdict(list)       # predicate -> [(rule number, literal)]
 
-    def join(atoms, s):
+    def learn(pred, tup, index):
+        index[pred,].append(tup)
+        for i, v in enumerate(tup):
+            index[pred, i, v].append(tup)
+
+    def join(atoms, s, index=index):
         if not atoms:
             yield s
             return
@@ -157,35 +174,72 @@ def order(rules, answers):
         for tup in list(index.get(key, ())):
             more = match(atom.args, tup, s)
             if more is not None:
-                yield from join(atoms[1:], more)
+                yield from join(atoms[1:], more, index)
 
-    def conclude(k, s):
-        head, (_pos, neg, tests) = rules[k].head, bodies[k]
-        fact = head.pred, _fill(head, s)
-        if (fact not in reasons and fact[1] in answers.get(head.pred, ())
-                and all(holds(c, s) for c in tests)
+    def allowed(k, s):
+        _pos, neg, tests = bodies[k]
+        return (all(holds(c, s) for c in tests)
                 and not any(_fill(a, s) in answers.get(a.pred, ())
-                            for a in neg)):
+                            for a in neg))
+
+    def conclude(k, s, fact):
+        if fact not in reasons and fact[1] in answers.get(fact[0], ()):
             reasons[fact] = k, s
             queue.append(fact)
 
+    folds = [k for k, rule in enumerate(rules) if aggregate_of(rule.head)]
+    if folds:
+        claimed = defaultdict(list)
+        for pred, tups in answers.items():
+            for tup in tups:
+                learn(pred, tup, claimed)
+        for k in folds:
+            solutions = (s for s in join(bodies[k][0], {}, claimed)
+                         if allowed(k, s))
+            for tup in _groups(rules[k], solutions):
+                conclude(k, {}, (rules[k].head.pred, tup))
     for k, (pos, _neg, _tests) in enumerate(bodies):
+        if k in folds:
+            continue
         for i, atom in enumerate(pos):
             reads[atom.pred].append((k, i))
-        if not pos:
-            conclude(k, {})
+        if not pos and allowed(k, {}):
+            conclude(k, {}, (rules[k].head.pred, _fill(rules[k].head, {})))
     while queue:
         pred, tup = queue.popleft()
-        index[pred,].append(tup)
-        for i, v in enumerate(tup):
-            index[pred, i, v].append(tup)
+        learn(pred, tup, index)
         for k, i in reads[pred]:
             pos = bodies[k][0]
             s = match(pos[i].args, tup, {})
             if s is not None:
                 for more in join(pos[:i] + pos[i + 1:], s):
-                    conclude(k, more)
+                    head = rules[k].head
+                    fact = head.pred, _fill(head, more)
+                    if fact not in reasons and allowed(k, more):
+                        conclude(k, more, fact)
     return reasons
+
+
+def _groups(rule, solutions):
+    """What an aggregate rule gives for the solutions of its body."""
+    i, func, var = aggregate_of(rule.head)
+    before = Atom(rule.head.pred, rule.head.args[:i])
+    after = Atom(rule.head.pred, rule.head.args[i + 1:])
+    groups = defaultdict(list)
+    for s in solutions:
+        groups[_fill(before, s), _fill(after, s)].append(s[var.name])
+    for (left, right), values in groups.items():
+        try:
+            value = _fold(func, values, rule)
+        except DatalogError:        # a string claimed among numbers, say
+            continue
+        if func == "sum" and any(isinstance(v, float) for v in values) and (
+                any(v != float(v) for v in values)
+                or all(v == int(v) for v in values)
+                and value != sum(map(int, values))):
+            raise Uncovered("the checker adds integers exactly, and a float "
+                            "had them rounded here: %s" % rule)
+        yield left + (value,) + right
 
 
 @cli
