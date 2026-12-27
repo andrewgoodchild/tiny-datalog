@@ -834,6 +834,23 @@ total, where `tabling.py` reports 11 rounds, each of which re-solves
 every table. (`parent` is all facts, so its tables are filled when
 called and add no steps.)
 
+## Proving it
+
+Once no work is left, each table holds every true answer to its call, in
+whatever order the work was done, left recursion included
+([`complete`](../proofs/Proofs/Tabling.lean)), and so `not` can safely
+be read off a finished table
+([`not_is_safe`](../proofs/Proofs/Tabling.lean)). The trick is to forget
+how the tables were filled and look only at the end: every rule for
+every call has got as far as it can. Then the proof is lesson 7's,
+almost line for line, with "has a table" in place of "is magic", which
+is the best argument there is that tabling and magic sets are one idea.
+Full SLG is not proved. There, tables finish while others are still
+growing, `not`s are delayed and later resolved, and the theorem has to
+follow every state such a machine can be in; Chen and Warren's own proof
+is a paper's worth of work. The course checks `slg.py` against the
+well-founded model on random programs instead.
+
 ## Exercises
 
 1. Compare `tabling.py -t` and `--magic --trace` on

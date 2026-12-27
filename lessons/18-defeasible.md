@@ -340,6 +340,22 @@ same loop, and attackers are judged by those instead. Tags are only
 ever added, so the loop stops. The output reports every literal the
 theory mentions. "Undecided" is whatever got neither +∂ nor −∂.
 
+## Proving it
+
+Two theorems say this logic keeps its head. Nothing is ever tagged both
++∂ and −∂ ([`coherent`](../proofs/Proofs/Defeasible.lean)). And if `q`
+and `~q` both come out +∂, then both were already +Δ
+([`consistent`](../proofs/Proofs/Defeasible.lean)): a contradiction can
+come in with the strict rules, but the defaults never make one. The
+trick in the second is to climb. Suppose `q` and `~q` both won by
+default. A rule that applies for one side must have been beaten by a
+rule that applies for the other, which must have been beaten by a
+stronger one for the first, and so on upwards for ever. Superiority has
+no cycles, and there are finitely many rules, so there is no "for ever".
+That is why `defeasible.py` refuses a cyclic `>`. The proof is for
+ambiguity blocking; the propagating variant has two more tags, +σ and
+−σ, and is not covered.
+
 ## Exercises
 
 1. Add a fifth rule to the lending policy: *a member with a guarantor

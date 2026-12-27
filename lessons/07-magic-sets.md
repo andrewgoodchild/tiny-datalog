@@ -171,6 +171,22 @@ independent of each other — indexing changes which rewritings pay off,
 which is exactly the kind of interaction a readable implementation lets
 you observe rather than take on faith.
 
+## Proving it
+
+The rewritten program gives the query the same answers as the original
+([`same_answers`](../proofs/Proofs/MagicSets.lean)). One half is short:
+a guard can only stop a rule, so nothing wrong appears
+([`sound`](../proofs/Proofs/MagicSets.lean)). The other half, that
+nothing is lost ([`complete`](../proofs/Proofs/MagicSets.lean)), resists
+the obvious attempt. Try to prove it for the query alone and the
+induction fails at once, because the rules answer the query by making
+*other* calls. The trick is to prove more: every fact that matches *any*
+call ever made is found. Then an inner induction walks along the rule's
+body, where each literal found is what lets the next one be called. The
+theorem holds for every way of passing bindings along, so it covers the
+left-to-right one `magic.py` uses. It leaves out negation, and it is
+about the rewriting itself, not the Python that performs it.
+
 ## Exercises
 
 1. For the ancestor program of Lesson 1 (`programs/family.dl`),

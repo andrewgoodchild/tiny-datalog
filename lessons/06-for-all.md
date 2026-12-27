@@ -145,6 +145,22 @@ systems, where a dependency cycle should *fail*) is a fact about your
 domain, not your encoding — exercise 4 walks into the trap
 deliberately.
 
+## Proving it
+
+"All are good" means "there is no counterexample"
+([`all_iff_no_exception`](../proofs/Proofs/ForAll.lean)). One direction
+of that is worth a pause: going from "no counterexample" to "all are
+good" needs every single case to be either good or not, a principle some
+logicians decline to assume and an engine with finite relations never
+has to worry about. The deeper theorem is about record types that
+contain themselves. `nsub` collects finite reasons why S is not a
+subtype of T, and its negation turns out to be a subtype relation
+([`sub_fits`](../proofs/Proofs/ForAll.lean)) and the largest one
+possible ([`sub_greatest`](../proofs/Proofs/ForAll.lean)). The trick is
+to swap sides. Subtyping on a cycle has no bottom to start an induction
+from, but a counterexample is always finite, so the induction runs on
+that instead.
+
 ## Exercises
 
 1. Add `field(lazy, val, int). field(lazy, next, brok).` and predict

@@ -149,6 +149,22 @@ check. SLD resolution is a recursive generator: `yield` is
 ~60 lines of search with the engine's fixpoint loop: that contrast is
 the whole top-down/bottom-up debate in code.
 
+## Proving it
+
+Working down from a goal and working up from the facts prove the same
+things ([`sld_iff`](../proofs/Proofs/HornClauses.lean)). The trick is to
+stop thinking about one goal and look at the whole list still to be
+solved: a list can be solved exactly when every goal in it can be
+derived, and solving two lists one after the other solves both
+([`Solve.append`](../proofs/Proofs/HornClauses.lean)). That theorem says
+a proof *exists*. It does not say Prolog finds it, and with `p :- p.`
+every step leads back to the same goal, though p is false
+([`left_recursion`](../proofs/Proofs/HornClauses.lean)). Two things are
+left out. The proof is about goals without variables; carrying it over
+to unification needs the "lifting lemma", standard but long and mostly
+bookkeeping about renaming. And that halting is undecidable would need a
+whole model of computation built in Horn clauses first.
+
 ## Exercises
 
 1. Write `mult` queries: what is 2 x 2? Then run it backwards:

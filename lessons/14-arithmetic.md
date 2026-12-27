@@ -111,6 +111,22 @@ values facts carry, not terms rules build.
 One design axis, one trade: how much arithmetic, against how much of
 the termination theorem survives.
 
+## Proving it
+
+With `num(X + 1) :- num(X).`, round n knows exactly the numbers below n
+([`round_by_round`](../proofs/Proofs/Arithmetic.lean)), so no round is
+the last ([`never_finishes`](../proofs/Proofs/Arithmetic.lean)). It is
+worth seeing which part of lesson 2's proof this breaks. Not the
+counting, and not the rounds: it is lesson 1's theorem, that no new
+values appear, and everything else rested on that. Add a limit, and the
+possible facts can be listed again, so the same argument gives back an
+end, after at most limit + 1 rounds
+([`limited_finishes`](../proofs/Proofs/Arithmetic.lean)). The trick is
+to have stated lesson 2's theorem about any finite list of possible
+facts, and not only about safe programs, so that it can be used again
+here. That arithmetic makes termination undecidable in general is not
+proved, for lesson 11's reason.
+
 ## Exercises
 
 1. Add `times/3` to the bounded program (you will need `plus`), and

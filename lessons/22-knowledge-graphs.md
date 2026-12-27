@@ -375,6 +375,24 @@ of extracted triples needs exactly the checks above. A disjointness
 clash with a derivation is a far better review queue than a reviewer
 reading every triple.
 
+## Proving it
+
+Whatever the chase invents, everything it derives can be mapped into
+every model of the rules ([`universal`](../proofs/Proofs/Chase.lean)).
+So an answer with no nulls in it is true in all of them, which is what
+"certain" was supposed to mean
+([`certain`](../proofs/Proofs/Chase.lean)). The trick is to build the
+map alongside the chase. When a rule fires and invents `_:n3`, the
+model, which obeys the same rule, must already have *something* in that
+place, so send the null there
+([`step_maps`](../proofs/Proofs/Chase.lean)). This is where it matters
+that a null is fresh: no earlier choice can conflict with it. The proof
+covers the restricted and the oblivious chase alike, since it holds for
+any firing. Not proved: that weak acyclicity makes the chase stop. That
+argument gives every position a rank and bounds the nulls rank by rank,
+which is lesson 2's counting with much heavier bookkeeping. For rules in
+general there is nothing to prove, because the question is undecidable.
+
 ## Exercises
 
 1. Add `triple(reportsTo, range, employee).` to `programs/kg.dl` and

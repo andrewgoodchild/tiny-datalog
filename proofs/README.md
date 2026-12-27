@@ -1,0 +1,105 @@
+# Proofs
+
+The theorems behind the lessons, proved in [Lean 4](https://lean-lang.org).
+Each lesson that has one ends with a paragraph, "Proving it", that gives
+the idea and links here. Nothing in the course or the Python package
+needs any of this.
+
+## Checking them
+
+With [elan](https://github.com/leanprover/elan), Lean's version manager,
+installed:
+
+```sh
+cd proofs
+lake build --wfail
+```
+
+The first run downloads the Lean version named in `lean-toolchain`. After
+that a full build takes a few seconds. No library is used, only what comes
+with Lean. If it builds, every theorem is proved: Lean has checked each
+step, `--wfail` rejects a proof with a hole in it, and CI runs the same
+command. VS Code with the Lean 4 extension shows what is left to prove at
+each point of a proof, which is the best way to read one.
+
+## Reading them
+
+Start with [Basic.lean](Proofs/Basic.lean). A program with variables
+stands for all its ground instances, so a rule is a head and a list of
+body facts, and
+
+```lean
+inductive Holds (P : Program F) : DB F
+  | rule (r : Rule F) : P r → (∀ b ∈ r.body, Holds P b) → Holds P r.head
+```
+
+says what a program derives: the head of a rule, once its whole body has
+been derived. A proof of `Holds P f` *is* a derivation tree, the thing
+`--explain` prints. Most proofs here go by induction on that tree.
+
+The statement of a theorem is what to read with care. Lean guarantees the
+proof, and nobody but the reader can say whether the statement means what
+the lesson claims.
+
+## What is proved
+
+| Lesson | File | In a sentence |
+|---|---|---|
+| 1 | [SafeRules](Proofs/SafeRules.lean) | A safe program makes no new values |
+| 2 | [Fixpoint](Proofs/Fixpoint.lean), [SemiNaive](Proofs/SemiNaive.lean) | The rounds find the least model, semi-naive loses nothing, and every safe program finishes |
+| 3 | [Negation](Proofs/Negation.lean) | Every stratification gives the same answers |
+| 4 | [OpenWorld](Proofs/OpenWorld.lean) | Derived means true in every model; not derived means the rules are silent |
+| 5 | [StableModels](Proofs/StableModels.lean) | A program with no stable model, one with two, and the well-founded model inside them all |
+| 6 | [ForAll](Proofs/ForAll.lean) | "No counterexample" gives the largest subtype relation |
+| 7 | [MagicSets](Proofs/MagicSets.lean) | The rewritten program answers the query the same way |
+| 8 | [Semirings](Proofs/Semirings.lean) | Homomorphisms can be applied afterwards, and none leads from why to count |
+| 9 | [Probability](Proofs/Probability.lean) | The best route is a lower bound; no formula gives "or"; witness sets are enough |
+| 10 | [Incremental](Proofs/Incremental.lean) | Insertion and delete-and-rederive end where recomputing would |
+| 11 | [HornClauses](Proofs/HornClauses.lean) | Resolution proves what bottom-up evaluation derives |
+| 12 | [Subsumption](Proofs/Subsumption.lean) | The seven rules find every subsumption and only those |
+| 13 | [Aggregation](Proofs/Aggregation.lean) | `min` is a stratified negation, and new facts can take answers away |
+| 14 | [Arithmetic](Proofs/Arithmetic.lean) | `X + 1` never finishes; with a limit it does |
+| 15 | [Tabling](Proofs/Tabling.lean) | When no work is left, every table is complete |
+| 16 | [Containment](Proofs/Containment.lean) | Containment is the existence of a homomorphism |
+| 17 | [BodyOrder](Proofs/BodyOrder.lean) | The order of a body does not change the answers |
+| 18 | [Defeasible](Proofs/Defeasible.lean) | Defaults never make a contradiction |
+| 20 | [Authorization](Proofs/Authorization.lean) | Which way a policy fails, and why attenuation is safe |
+| 21 | [PointsTo](Proofs/PointsTo.lean) | The analysis misses nothing a run can do |
+| 22 | [Chase](Proofs/Chase.lean) | What the chase derives fits every model |
+| 23 | [Time](Proofs/Time.lean) | The overlap test, and one value at a time |
+| 25 | [RuleSearch](Proofs/RuleSearch.lean) | A longer body covers less |
+| 26 | [Synthesis](Proofs/Synthesis.lean), [Sat](Proofs/Sat.lean) | No learned constraint rules out a solution, and splitting finds one if there is one |
+| 27 | [Diagnosis](Proofs/Diagnosis.lean) | Under a wrong answer there is a wrong rule |
+| 28 | [OneQuery](Proofs/OneQuery.lean) | Linear and non-linear `path` agree, and a shortcut that loses facts |
+| 29 | [GenericJoin](Proofs/GenericJoin.lean) | Joining a variable at a time finds exactly the solutions |
+
+Lessons 0, 19 and 24 have no file. They tell the history, compare
+neighbours, and put earlier lessons to work, and claim nothing new that a
+proof could settle.
+
+## What is not
+
+**The Python.** These are proofs about the algorithms, as the lessons
+describe them. They do not say that `tiny_datalog/magic.py` carries out
+the rewriting proved in `MagicSets.lean`. A slip in the code is for the
+test suite to find, by running every engine against the others on random
+programs. The two answer different questions: could the method be wrong,
+and did we write it down right?
+
+**Some theorems in the lessons**, each for a reason its lesson gives:
+
+- *They need a model of computation first*: that termination is
+  undecidable with function symbols or `+` (11, 14), that stable models
+  are NP-hard to find (5), and that Generic Join runs within its bound
+  (29).
+- *They need mathematics Lean does not come with*: provenance polynomials
+  as the free semiring (8), and the AGM bound itself (29).
+- *They are long, and mostly bookkeeping*: full SLG resolution (15),
+  Backward/Forward (10), weak acyclicity (22), and resolution with
+  variables (11).
+- *They are false*: that FOIL finds a good rule whenever there is one
+  (25).
+
+[Tantow and others](../lessons/references.md#proofs-in-lean) do what this
+folder does not: check the answers of a real Datalog engine, one run at a
+time, with a checker that is itself proved correct.

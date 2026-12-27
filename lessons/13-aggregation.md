@@ -121,6 +121,23 @@ plus algebra"; they generalise different halves of the evaluator.
 maintaining recursive lattice aggregation is what DRed's descendants —
 **DRedL** is the searchable name — were built for.)
 
+## Proving it
+
+`min` can be written with `not` alone: the least cost is the one that no
+other cost beats. The proof shows that this program is stratified
+([`stratified`](../proofs/Proofs/Aggregation.lean)), so by lesson 3 it
+has one meaning, and that the meaning is the minimum
+([`means_minimum`](../proofs/Proofs/Aggregation.lean)). It also shows
+what sets aggregates apart from ordinary rules, namely that a new fact
+can take an answer *away*
+([`more_facts_fewer_answers`](../proofs/Proofs/Aggregation.lean)): 5 is
+the least of {5} and not of {5, 3}. No program without `not` can do that
+([`Holds.mono`](../proofs/Proofs/Basic.lean)), which is the whole reason
+a group must be finished before it is summarised. Nothing here is hard.
+The proof is useful for turning "negation in disguise" from a figure of
+speech into a statement that can be checked. `count` and `sum` lose
+answers in the same way, but writing them with `not` takes an ordering
+on the facts, so only `min` is done.
 
 ## Exercises
 

@@ -396,6 +396,25 @@ into a language meant to sit beside neural networks. The common
 thread is this lesson's: the engine's account of *how* it reached an
 answer is worth more to a search than the answer.
 
+## Proving it
+
+Each constraint the engine teaches the solver is true of every solution,
+so a right answer is never ruled out. If a set of rules derives a wrong
+answer, every solution leaves one of them off
+([`why_clause`](../proofs/Proofs/Synthesis.lean)). If a set fails to
+derive a right one, every solution has a rule from outside it
+([`why_not_clause`](../proofs/Proofs/Synthesis.lean)). Both rest on one
+fact, that more rules never derive less, and the trick is that the
+second is the first with the roles exchanged. The solver's half has a
+proof too. Setting a variable to true or false covers every case
+([`split`](../proofs/Proofs/Sat.lean)), a clause with one literal left
+has only one way to go ([`unit`](../proofs/Proofs/Sat.lean)), and so the
+search says yes exactly when a solution exists
+([`solve_iff`](../proofs/Proofs/Sat.lean)). Together these say that when
+`synthesis.py` reports there is no answer among the candidates, there is
+none. With `not` in the rules it all falls, since more rules can then
+derive less.
+
 ## Exercises
 
 1. Round 1 of the `ancestor` trace requires one of ten rules. What do

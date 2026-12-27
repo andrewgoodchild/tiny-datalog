@@ -17,7 +17,8 @@ memorising:
 - **Recursive.** Rules may refer to themselves, so "at any depth"
   questions are the native shape rather than something bolted on.
 - **Terminating.** Every program finishes. Always. That is a theorem,
-  not a convention.
+  not a convention, and [proofs/](https://github.com/andrewgoodchild/tiny-datalog/blob/main/proofs/README.md)
+  has the proof.
 
 Datalog is useful when a query is recursive and SQL is fighting you,
 or when a rule set has grown past the point where anyone can review
@@ -94,7 +95,7 @@ Nothing to install:
 
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog && cd tiny-datalog
-python3 tests.py        # 574 tests, ~30s; -j 4 runs 4 at a time
+python3 tests.py        # 578 tests, ~30s; -j 4 runs 4 at a time
 ```
 
 ## Why the language choice decides what you can ask later
@@ -284,6 +285,14 @@ engine:
   two reasoners in this repository, which disagree about what absence
   means, and leaves you with a habit: when you see `not`, ask whose
   authority says this is absent.
+
+Each lesson that makes a claim worth proving has a paragraph, "Proving
+it", on how the proof goes and what makes it hard, or on why there is
+none. The full proofs, from "every stratification gives the same
+answers" to the correctness of magic sets and Generic Join, are written
+in Lean 4 and checked by CI:
+[proofs/](https://github.com/andrewgoodchild/tiny-datalog/blob/main/proofs/README.md) lists them. They
+are about the algorithms; the tests are about the code.
 
 Every lesson ends with exercises, and every exercise has a worked answer
 in `exercises/` — runnable where the answer is a program, and executed
@@ -494,6 +503,7 @@ programs/       teaching programs, named for what they model; each
                 lesson says which ones it runs
 lessons/        getting started, glossary, and lessons 0–29
 exercises/      worked answers, verified by the test suite
+proofs/         the lessons' theorems, proved in Lean 4 (nothing else needs it)
 cases/          golden test cases — add one without writing Python
 skills/         an Agent Skill that teaches coding agents to use the engine
 conformance/    the external datalog-conformance corpus (Soufflé, Nemo,
@@ -502,7 +512,7 @@ benchmarks/     scaled input generators (chain/tree/clique/grid/hub, an EL
                 ontology, and the N-queens puzzle), and mutate.py,
                 which breaks the code one line at a time to measure
                 how much of it the tests would notice (91% at 0.7.0)
-tests/          574 tests, run by tests.py: every shipped program and exercise answer is
+tests/          578 tests, run by tests.py: every shipped program and exercise answer is
                 executed, every program is held to the expectations
                 file beside it (programs/*.expect, lesson 27) and
                 mutation-tested, a conformance suite runs every query through

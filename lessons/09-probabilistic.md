@@ -101,6 +101,22 @@ network.
 | probability of the best derivation | Viterbi semiring | implemented |
 | total probability of derivability | witness sets + model counting | worked above |
 
+## Proving it
+
+The best route is never more probable than the exact answer
+([`best_route_le`](../proofs/Proofs/Probability.lean)), because every
+world with the whole route in it is a world where the fact is derived.
+The more useful theorem says you cannot do without the worlds: no
+formula, noisy-or or any other, gives the probability of "this or that"
+from the two probabilities
+([`no_formula_for_or`](../proofs/Proofs/Probability.lean)). The trick is
+an example small enough to count. With two fair coins, "the first is
+heads, or the first is heads" holds in two worlds of four, and "the
+first is heads, or the second is" in three. All the probabilities going
+in are one half, and different answers come out. Witness sets do carry
+enough: a world derives a fact exactly when it contains one
+([`witnesses_suffice`](../proofs/Proofs/Probability.lean)). The proofs
+count worlds in whole numbers, which avoids fractions and loses nothing.
 
 ## Exercises
 

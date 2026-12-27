@@ -218,6 +218,24 @@ directions: insertion is `Engine.eval_rule(delta_occ=...)` pointed at new
 facts; DRed's over-delete phase is the same call pointed at *dying*
 facts. One mechanism, three algorithms.
 
+## Proving it
+
+Both repairs end where recomputing would. For insertion
+([`insert`](../proofs/Proofs/Incremental.lean)), starting from the old
+answers is safe because they are all still true, and starting from true
+facts never changes the least model
+([`from_known`](../proofs/Proofs/Incremental.lean)). Deletion
+([`delete_and_rederive`](../proofs/Proofs/Incremental.lean)) needs one
+more idea. After over-deleting, are the facts that are left really true?
+The trick is that over-deletion goes too far on purpose. It removes
+everything that has *any* derivation through a deleted fact, so a fact
+that is left had no derivation touching one, and its old derivation
+still stands, whole ([`survivor`](../proofs/Proofs/Incremental.lean)).
+Remove less than that and the argument breaks. Backward/Forward is not
+proved. Its correctness lies in the bookkeeping of a search that has to
+stop on cycles, which is much more work to set down than the idea is
+worth here; the tests compare it with recomputation instead.
+
 ## Exercises
 
 1. In the demo graph, which single edge deletion removes the most path

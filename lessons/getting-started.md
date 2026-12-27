@@ -6,7 +6,7 @@ beyond Python 3.9+.
 ```sh
 git clone https://github.com/andrewgoodchild/tiny-datalog
 cd tiny-datalog
-python3 tests.py                     # 574 tests, should all pass
+python3 tests.py                     # 578 tests, should all pass
 python3 datalog.py programs/reachability.dl
 ```
 
@@ -234,6 +234,7 @@ a given purpose.
 | understand how evaluation works | 2, 7 (magic sets), 15 (tabling), and the *Under the hood* sections |
 | know what a rule set *means* | 5 (stable models), 4 (open vs closed worlds) |
 | get at the theory | 8 (semirings), 11 (Horn clauses), 16 (containment), 19 (the neighbours) |
+| see it proved, not only argued | the *Proving it* paragraph near the end of most lessons, and [proofs/](../proofs/README.md) |
 | see where it meets machine learning | 8, 9 (probabilistic) |
 | keep answers fresh as data changes | 10 (incremental), 28 (in a database) |
 | run rules over data in a database | 2, 4, then 28 (Datalog in a database) |

@@ -270,6 +270,20 @@ incrementally at scale either track each fact's support precisely
 predicates downstream of what changed, which is what memory engines
 built for language-model agents do (lesson 24).
 
+## Proving it
+
+Two half-open intervals share a moment exactly when each starts before
+the other ends ([`overlap`](../proofs/Proofs/Time.lean)). People tend to
+write this test with four cases and get one wrong. The trick is to name
+the moment: if they overlap at all, they overlap at the later of the two
+starts, and Lean's arithmetic does the rest. For the rules of this
+lesson the theorem is that a functional relation has at most one value
+at any time ([`one_value`](../proofs/Proofs/Time.lean)), because of any
+two statements the earlier was ended by the later. Trying to prove that
+turns up a condition nobody had mentioned. It is true only if no two
+values were said on the same day; if they were, neither ends the other
+and both hold ([`same_day`](../proofs/Proofs/Time.lean)).
+
 ## Exercises
 
 1. Bob goes back to Acme: add

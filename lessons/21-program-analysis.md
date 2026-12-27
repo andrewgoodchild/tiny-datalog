@@ -309,6 +309,23 @@ Flix and Ascent let a relation carry a lattice value (a constant, an
 interval, a sign) and join values instead of adding tuples, which is
 lesson 13's closing section put to work.
 
+## Proving it
+
+The word this field uses for "misses nothing" is *soundness*, and it
+needs two sides to compare. So the proof first says what running the
+program means: variables hold objects, and any statement may run next,
+as often as it likes. Then whatever a variable holds at some moment of
+some run, the analysis said it might
+([`sound`](../proofs/Proofs/PointsTo.lean)). The trick is that generous
+notion of running. Real programs run their statements in some order,
+under conditions; allowing every order covers all of those at once, and
+it is also just what the rules ignore, so each kind of statement matches
+one rule and the induction is short. The other half of the lesson has no
+such theorem. The analysis can report things that never happen, and by
+Rice's theorem so must every sound analysis that always finishes, on
+some program or other. The model has no fields, no reflection and no
+`eval`, which is where real tools lose their soundness as well.
+
 ## Exercises
 
 1. Add `d = new Robot(); z = d.speak();` to `programs/callgraph.dl`

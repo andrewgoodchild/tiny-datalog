@@ -344,6 +344,25 @@ first literal the join dies at (Lesson 17 puts it to work). And
 relation sizes, and the hottest rules with their share of the run —
 which is usually all the profiling a slow program needs.
 
+## Proving it
+
+Three things this lesson says have full proofs. The rounds find the
+facts that have a derivation and no others
+([`rounds_find_everything`](../proofs/Proofs/Fixpoint.lean)), and those
+facts are the least model
+([`holds_least`](../proofs/Proofs/Basic.lean)). Semi-naive evaluation
+knows the same facts as naive after every round
+([`semi_is_naive`](../proofs/Proofs/SemiNaive.lean)); the trick is to
+argue backwards, because if everything a rule used were older than the
+last round, naive evaluation would have found its conclusion a round
+ago, and it would not be new. And every safe program finishes
+([`datalog_terminates`](../proofs/Proofs/Fixpoint.lean)): by lesson 1's
+theorem only the program's own constants can turn up, so the possible
+facts are finitely many, and each round either adds one of them or is
+the last. That takes one sentence to say and most of a file to prove,
+because "finitely many" has to become an actual list and "adds one" an
+actual count.
+
 ## Exercises
 
 1. Write `same_component(X, Y)` for an *undirected* graph given directed
