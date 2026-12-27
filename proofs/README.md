@@ -57,7 +57,7 @@ the lesson claims.
 | 10 | [Incremental](Proofs/Incremental.lean) | Insertion and delete-and-rederive end where recomputing would |
 | 11 | [HornClauses](Proofs/HornClauses.lean) | Resolution proves what bottom-up evaluation derives |
 | 12 | [Subsumption](Proofs/Subsumption.lean) | The nine rules find every subsumption and only those |
-| 13 | [Aggregation](Proofs/Aggregation.lean) | `min` is a stratified negation, and new facts can take answers away |
+| 13 | [Aggregation](Proofs/Aggregation.lean) | `min` is a stratified negation; new facts can take answers away; with any aggregates, a stratified program has one meaning |
 | 14 | [Arithmetic](Proofs/Arithmetic.lean) | `X + 1` never finishes; with a limit it does |
 | 15 | [Tabling](Proofs/Tabling.lean) | When no work is left, every table is complete |
 | 16 | [Containment](Proofs/Containment.lean) | Containment is the existence of a homomorphism |
@@ -86,7 +86,8 @@ it, and
 
 ```lean
 theorem accepted_answers_are_right {c : Claim} (h : c.accepts = true) :
-    ∀ f, c.has f = true ↔ Negation.eval (meaning c.rules) c.levelOf f
+    ∀ f, c.has f = true ↔
+      Aggregation.eval (meaning c.rules c.folds) c.levelOf f
 ```
 
 says that if it accepts, those are the right answers, with none missing
@@ -107,10 +108,16 @@ first says that nothing is wrong and the second that nothing is missing.
 takes a search, and the search needs no proof. If it goes wrong, right
 answers are refused, and wrong ones are still not accepted.
 
+An aggregate gets no help. The checker finds every solution of the rule's
+body among the answers, puts them in groups, and works out each value for
+itself. `results_right` says that a group then has all its members, once
+each, and that no other value would do. This is safe because a group is
+read from lower strata, which are finished: lesson 13's `one_meaning`.
+
 CI runs it on programs from the lessons, on random ones, and on a stored
 database after each of many repairs (`tests/test_checker.py`). It also
-changes one fact in right answers, and sees them refused. For a program
-that is not stratified, `consistent_stable` is what remains: the answers
+changes one fact in right answers, or the last digit of one sum, and sees
+them refused. For a program that is not stratified and has no aggregates, `consistent_stable` is what remains: the answers
 are a stable model (lesson 5), and there may be others.
 
 ## What is not
@@ -123,8 +130,14 @@ shows when a run that is checked goes through it.
 **What the checker takes on trust.** Lean, its compiler included. And the
 way in: that `check.py` and [Main.lean](Main.lean) hand over the program
 and the answers as they are. Both are short, and nothing in them is
-proved. It covers rules, `not` and comparisons. Aggregates are refused,
-and integrity constraints are left out, since they change no answer.
+proved. Read `total` in Checker.lean as well. It says what a sum of floats
+*should* be, the exact sum rounded once to the nearest float, and it is a
+definition, which the tests compare with what Python gives.
+
+**What the checker does not cover.** It refuses `min` and `max` through
+recursion (15), and sums where a float among very large integers has them
+rounded before they are added. Integrity constraints are left out, since
+they change no answer.
 
 **What "every program finishes" takes for granted.**
 `stratified_terminates` covers `not`, comparisons and aggregates, as the

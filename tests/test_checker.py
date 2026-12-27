@@ -6,6 +6,7 @@ as in the CI job that builds it."""
 
 import copy
 import importlib.util
+import math
 import os
 import random
 import unittest
@@ -36,7 +37,34 @@ def derived(clauses, name="seminaive"):
 
 
 def random_program(rng):
-    return parse(FUZZ._program(rng, aggregates=False)[0])
+    return parse(FUZZ._program(rng)[0])
+
+
+def random_sums(rng):
+    """A program of aggregates over numbers: grouped by nothing, by a
+    constant, by the value itself, of a join, and of one another."""
+    pick = rng.choice([
+        lambda: rng.randint(-5, 5),
+        lambda: rng.randint(-10 ** 25, 10 ** 25),
+        lambda: rng.choice([0.1, 0.2, 0.3, 19.99, -0.7, 1.0, 3]),
+        lambda: rng.uniform(-1, 1) * 2.0 ** rng.randint(-60, 40)])
+    facts = ["pay(%s, %s, %r)." % (rng.choice("abc"), rng.choice("wxyz"),
+                                   pick()) for _ in range(rng.randint(0, 9))]
+    facts += ["dull(%s)." % rng.choice("wxyz")]
+    rules = [
+        "total(P, sum(A)) :- pay(P, _, A).",
+        "all(sum(A), money) :- pay(_, _, A).",
+        "kept(P, sum(A)) :- pay(P, C, A), not dull(C), A > 0.",
+        "rows(P, count(A)) :- pay(P, _, A).",
+        "pairs(count(P), P) :- pay(P, _, A), pay(P, _, B), A < B.",
+        "self(A, count(A)) :- pay(_, _, A).",
+        "low(P, min(A)) :- pay(P, _, A). low(none, max(A)) :- pay(_, A, _).",
+        "low(P, A) :- pay(P, w, A).",
+        "best(max(T)) :- total(_, T). top(P) :- total(P, T), best(T).",
+        "word(C, max(P)) :- pay(P, C, _)."]
+    needed = [r for r in rules if "best" in r or r.startswith("total")]
+    rest = [r for r in rules if r not in needed]
+    return parse("\n".join(facts + needed + rng.sample(rest, 4)))
 
 
 class OrderTests(unittest.TestCase):
@@ -58,10 +86,21 @@ class OrderTests(unittest.TestCase):
         reasons = check.order(clauses, {"p": {()}, "q": {()}, "r": {()}})
         self.assertEqual(list(reasons), [("r", ())])
 
-    def test_aggregates_are_refused_by_name(self):
-        clauses = parse("p(1). n(count(X)) :- p(X).")
-        with self.assertRaisesRegex(check.Uncovered, "aggregates"):
-            check.claim(clauses, derived(clauses))
+    def test_what_is_not_covered_is_refused_by_name(self):
+        clauses = parse(load("widest.dl"))
+        with self.assertRaisesRegex(check.Uncovered, "stratified"):
+            check.claim(clauses, {})
+        # 2 ** 53 + 1 is no float: fsum rounds it before it adds
+        for text in ("p(9007199254740993). p(0.5).",
+                     "p(9007199254740992). p(1.0)."):
+            clauses = parse(text + " n(sum(X)) :- p(X).")
+            with self.assertRaisesRegex(check.Uncovered, "rounded"):
+                check.claim(clauses, derived(clauses))
+
+    def test_an_aggregate_comes_before_what_reads_it(self):
+        clauses = parse("p(1). p(2). n(count(X)) :- p(X). big :- n(2).")
+        reasons = list(check.order(clauses, derived(clauses)))
+        self.assertLess(reasons.index(("n", (2,))), reasons.index(("big", ())))
 
 
 @unittest.skipUnless(os.path.exists(check.BINARY)
@@ -83,7 +122,8 @@ class CheckerTests(unittest.TestCase):
         for name in ("family", "reachability", "same-generation", "even-odd",
                      "tweety", "lending", "access", "points-to", "taint",
                      "left-recursive", "bounded-arithmetic", "triangles",
-                     "kg"):
+                     "kg", "spending", "packages", "employment",
+                     "employment-bitemporal", "kg-sameas"):
             clauses = parse(load(name + ".dl"))
             for engine in ENGINES:
                 with self.subTest(program=name, engine=engine):
@@ -126,6 +166,75 @@ class CheckerTests(unittest.TestCase):
             with self.subTest(program="\n".join(map(str, clauses))):
                 self.assertRegex(self.verdict(clauses, wrong), "^no: ")
         self.assertGreater(refused, 100)
+
+    def test_every_engine_on_random_sums(self):
+        rng = random.Random(34)
+        for _ in range(FUZZ.iterations(60)):
+            clauses = random_sums(rng)
+            for engine in ENGINES:
+                if not ENGINES[engine].handles(clauses):
+                    continue            # sql has integers of 64 bits
+                with self.subTest(engine=engine,
+                                  program="\n".join(map(str, clauses))):
+                    self.assertEqual(
+                        self.verdict(clauses, derived(clauses, engine)),
+                        "right")
+
+    def test_the_nearest_wrong_value_is_refused(self):
+        """An aggregate one off, or off by the last digit of a float."""
+        rng = random.Random(35)
+        refused = 0
+        for _ in range(FUZZ.iterations(150)):
+            clauses = random_sums(rng)
+            answers = derived(clauses)
+            facts = [(c.head.pred, t) for c in clauses
+                     if check.aggregate_of(c.head)
+                     for t in sorted(answers[c.head.pred], key=repr)]
+            if not facts:
+                continue
+            pred, tup = rng.choice(facts)
+            i = rng.choice([i for i, v in enumerate(tup)
+                            if not isinstance(v, str)] or [None])
+            if i is None:
+                continue
+            v = tup[i]
+            near = (v + rng.choice([-1, 1]) if isinstance(v, int)
+                    else math.nextafter(v, rng.choice([-math.inf, math.inf])))
+            answers[pred].remove(tup)
+            answers[pred].add(tup[:i] + (near,) + tup[i + 1:])
+            if answers == derived(clauses):
+                continue
+            refused += 1
+            with self.subTest(program="\n".join(map(str, clauses)),
+                              was=(pred, tup), now=near):
+                self.assertRegex(self.verdict(clauses, answers), "^no: ")
+        self.assertGreater(refused, 100)
+
+    def test_a_group_is_whole_and_counts_each_solution_once(self):
+        text = "pay(a, x, 5). pay(a, y, 5). pay(b, x, 1). " \
+            "total(P, sum(A)) :- pay(P, _, A)."
+        self.assertEqual(self.verdict(text), "right")
+        for wrong, says in (
+                ({("a", 5), ("b", 1)}, "nothing older gives total\\(a, 5"),
+                ({("a", 10)}, "missing from total/2"),
+                ({("a", 10), ("b", 1), ("c", 0)}, "gives total\\(c, 0")):
+            answers = {**derived(parse(text)), "total": wrong}
+            self.assertRegex(self.verdict(text, answers), says)
+
+    def test_no_group_no_answer(self):
+        text = "n(count(X)) :- p(X), X > 1. p(1)."
+        self.assertEqual(self.verdict(text), "right")
+        self.assertRegex(self.verdict(text, {"p": {(1,)}, "n": {(0,)}}),
+                         "^no: nothing older")
+
+    def test_a_string_among_the_numbers(self):
+        # every engine stops with an error, so any answers are wrong ones
+        text = "p(1). p(a). n(%s(X)) :- p(X)."
+        for func, value in ("sum", 1), ("min", 1), ("max", "a"):
+            for claimed in {(value,)}, set():
+                self.assertRegex(
+                    self.verdict(text % func, {"p": {(1,), ("a",)},
+                                               "n": claimed}), "^no: ")
 
     def test_what_a_refusal_says(self):
         text = PATHS + "edge(a, b). edge(b, c)."
