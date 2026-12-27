@@ -28,7 +28,8 @@ names three properties; here is what each one costs and buys:
 2. **Recursive** — reachability, hierarchies, and dependency closures are
    native, not bolted on.
 3. **Terminating**, every Datalog program finishes. Always. This is a
-   theorem, not a convention, and Lesson 11 shows the price paid for it.
+   theorem, not a convention (lessons 2 and 3 have the proof), and
+   Lesson 11 shows the price paid for it.
 
 If you know SQL: Datalog is roughly "SELECT–JOIN plus real recursion,
 minus the ceremony." If you know Prolog: Datalog is Prolog without

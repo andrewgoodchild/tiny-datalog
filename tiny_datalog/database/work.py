@@ -90,7 +90,7 @@ def _count(evaluator, p, chosen, tests):
         stamps = {part: test.replace(":now", "rounds.now")
                   for part, test in p.STAMPS.items()}
     else:       # the first round: growing relations held stated facts only
-        rounds, stamps = "(SELECT 1)", {"before": "+%s.stamp <= 0"}
+        rounds, stamps = "(SELECT 1)", {"before": "+{0}.stamp <= 0"}
     lit = Params()
     text = q.source(lit, stamps=stamps, absent=tests,
                     compared="{1} {0} {2}".format if tests else None)

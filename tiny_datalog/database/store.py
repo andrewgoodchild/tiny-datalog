@@ -22,12 +22,22 @@ A fact comes from one of three places, and its stamp says which:
     stamp -1    stated in the rules' text, or copied from your table
     stamp > 0   derived
 
-Only the first kind is state.  refresh() deletes the others and
-evaluates again, whenever a question arrives and something has changed:
-add(), apply() and new rules mark the answers stale, and a table of
-yours does so by a trigger (sources.py).  That is simple, right, and
-costs in proportion to all the data; repairing only what a change
-touches is lesson 10's subject.
+Only the first kind is state; the others can be had again from it.  When
+a question arrives and something has changed, the answers are brought up
+to date.  New rules mean evaluating from nothing (evaluate.py).  New
+facts mean a repair of what they touch (repair.py), and so that it can
+start from them, two stamps say what has changed since the answers were
+last right:
+
+    stamp 0.0   put in the store since then.  Equal to 0 in every query,
+                so it is a stored fact to anyone who reads the table
+    stamp -2    retracted since then
+
+A table of yours marks the answers stale by a trigger, and is then
+compared with the copy (sources.py).
+
+enforce() turns the constraints from a report into a condition: a
+transaction that breaks one is undone.  (Lesson 30)
 """
 
 from __future__ import annotations
@@ -36,21 +46,23 @@ import sqlite3
 from contextlib import contextmanager
 
 from tiny_datalog.core import (
-    Atom, Const, DatalogError, Literal, Rule, Var,
-    check_query_atom, format_fact, lint, match, parse, parse_goal,
-    python_facts, sort_key, validate)
-from tiny_datalog.datalog import (
-    Program, render_proof, violations, walk_proof, whynot)
+    Const, DatalogError, Rule, format_fact, parse, python_facts, validate)
+from tiny_datalog.datalog import Program
 from tiny_datalog.database.evaluate import (
     LOADED, STORED, Evaluator, create_relation, insert_facts,
     insert_program_facts, sql_errors)
 from tiny_datalog.database.plan import (
-    Params, check_storable, columns, plan, quoted, row_of, storable,
-    table_of)
-from tiny_datalog.database.sources import Sources, source_sql
-from tiny_datalog.database.view import single_query
-from tiny_datalog.database.why import snapshot, step
-from tiny_datalog.database.work import work
+    check_storable, columns, quoted, row_of, storable, table_of)
+from tiny_datalog.database.questions import Questions
+from tiny_datalog.database.repair import (
+    GONE, Refused, Repair, still_broken)
+from tiny_datalog.database.sources import Sources
+
+# A stored fact the answers do not reflect yet.  0.0 = 0 in SQL as here,
+# so only typeof tells it from the others; the partial index that
+# Repair.indexes makes finds it without looking at them.
+ADDED = 0.0
+IS_ADDED = "stamp = 0 AND typeof(stamp) = 'real'"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS datalog_meta (key TEXT PRIMARY KEY, value);
@@ -58,12 +70,11 @@ CREATE TABLE IF NOT EXISTS datalog_relations (
     pred TEXT PRIMARY KEY, arity INTEGER);
 CREATE TABLE IF NOT EXISTS datalog_sources (
     pred TEXT PRIMARY KEY, source TEXT, columns TEXT);
-INSERT OR IGNORE INTO datalog_meta VALUES
-    ('rules', ''), ('stale', 1), ('schema', 0);
+INSERT OR IGNORE INTO datalog_meta VALUES ('rules', ''), ('stale', 0);
 """
 
 
-class Database:
+class Database(Questions):
     """Facts and rules in a SQLite file, and the questions to ask them.
 
     `rules` is a program's text.  It is saved in the file, replacing the
@@ -81,12 +92,13 @@ class Database:
         self._depth = 0
         self.program = self._text = None    # the rules, parsed; their text
         self.evaluation = None      # the last refresh's Evaluator
+        self._first = {}    # what this transaction did to counterexamples
         try:
             with sql_errors():
                 known = {n for n, in self._exec(
                     "SELECT name FROM sqlite_master WHERE type = 'table'")}
             if "datalog_meta" not in known:
-                with self.transaction():
+                with self._begin("IMMEDIATE"):
                     for statement in SCHEMA.split(";")[:-1]:
                         self._exec(statement)
             self.set_rules(self.rules if rules is None else rules)
@@ -114,9 +126,32 @@ class Database:
                 db.apply(...)
 
         Questions asked inside see the changes.  Any exception undoes
-        them.  One inside another can fail, and be undone, by itself."""
-        with self._begin("IMMEDIATE"):
+        them.  One inside another can fail, and be undone, by itself.
+
+        If the constraints are enforced, the outermost one ends by
+        checking them, and raises Refused if the changes made inside
+        break any.  What was broken before does not count: another
+        program may have done that, through a table of its own."""
+        with self._checked():
             yield self
+
+    @contextmanager
+    def _checked(self, new_rules=False):
+        outermost = not self._depth
+        with self._begin("IMMEDIATE"):
+            if outermost:
+                if self.enforced and not new_rules and not self._is_fresh():
+                    self._refresh()     # so that the rest is our doing
+                self._first = {}
+            yield
+            if outermost and self.enforced:
+                if not self._is_fresh():
+                    self._refresh()
+                broken = still_broken(self.connection, [
+                    (c, [s]) for (c, _), (s, came) in self._first.items()
+                    if came])
+                if broken:
+                    raise Refused(broken)
 
     @contextmanager
     def _begin(self, kind):
@@ -149,8 +184,8 @@ class Database:
             fresh = self._is_fresh()
             if fresh:
                 yield
-        if not fresh:
-            with self.transaction():
+        if not fresh:       # not transaction(): asking breaks no rule
+            with self._begin("IMMEDIATE"):
                 if not self._is_fresh():    # nobody else did it meanwhile
                     self._refresh()
                 yield
@@ -159,12 +194,13 @@ class Database:
 
     def _meta(self, key):
         with sql_errors():
-            return self._exec("SELECT value FROM datalog_meta "
-                              "WHERE key = ?", (key,)).fetchone()[0]
+            row = self._exec("SELECT value FROM datalog_meta "
+                             "WHERE key = ?", (key,)).fetchone()
+        return row and row[0]
 
     def _set_meta(self, key, value):
-        self._exec("UPDATE datalog_meta SET value = ? WHERE key = ?",
-                   (value, key))
+        self._exec("INSERT OR REPLACE INTO datalog_meta VALUES (?, ?)",
+                   (key, value))
 
     def _relations(self):
         """{predicate: arity} for every predicate with a table."""
@@ -203,7 +239,7 @@ class Database:
         if text == self.rules:          # opening a file only reads it
             self.program, self._text = program, text
             return
-        with self.transaction():
+        with self._checked(new_rules=True):
             for pred, arity in self._relations().items():
                 if program.arity.get(pred, arity) == arity:
                     continue
@@ -216,7 +252,7 @@ class Database:
                 self._exec("DELETE FROM datalog_relations WHERE pred = ?",
                            (pred,))
             self._set_meta("rules", text)
-            self._set_meta("stale", 1)
+            self._set_meta("round", None)
             # the next refresh makes the indexes these rules want
             for pred in self._relations():
                 for name, in self._exec(
@@ -268,31 +304,41 @@ class Database:
                 changed += (self._retract if c.retract
                             else self._store)(pred, tup)
             if changed:
-                self._set_meta("stale", 1)
+                self._set_meta("changed", 1)
         return changed
 
     def _store(self, pred, tup):
-        # a fact that is already derived becomes a stated one as well
         known = self._stamp(pred, tup)
         if known is None:
-            return insert_facts(self.connection, pred, len(tup), [tup], STORED)
+            return insert_facts(self.connection, pred, len(tup), [tup], ADDED)
         if known == STORED:
             return 0
-        self._exec("UPDATE %s SET stamp = 0 WHERE %s" % (
-            table_of(pred), self._is_row(tup)), row_of(tup))
+        # it was true already: derived, or loaded, or taken out just now
+        self._restamp(pred, tup, STORED)
         return 1
 
     def _retract(self, pred, tup):
         stamp = self._stamp(pred, tup)
         if stamp != STORED:
+            stamp = None if stamp == GONE else stamp
             raise DatalogError("cannot retract %s: %s" % (
                 format_fact(pred, tup)[:-1],
                 "it is not in the database" if stamp is None else
                 "the rules' text states it" if stamp == LOADED else
                 "it is derived, so retract what it rests on"))
-        self._exec("DELETE FROM %s WHERE %s" % (
-            table_of(pred), self._is_row(tup)), row_of(tup))
+        if isinstance(stamp, float):        # no answer knows of it yet
+            self._exec("DELETE FROM %s WHERE %s" % (
+                table_of(pred), self._is_row(tup)), row_of(tup))
+        else:
+            self._restamp(pred, tup, LOADED if any(
+                c.head.pred == pred and row_of(tup) == row_of(
+                    tuple(a.value for a in c.head.args))
+                for c in self.program.facts) else GONE)
         return 1
+
+    def _restamp(self, pred, tup, stamp):
+        self._exec("UPDATE %s SET stamp = ? WHERE %s" % (
+            table_of(pred), self._is_row(tup)), (stamp,) + row_of(tup))
 
     @staticmethod
     def _is_row(tup):
@@ -329,7 +375,7 @@ class Database:
                 raise DatalogError("%s already has facts stored under it"
                                    % pred)
             self._sources.set(pred, table, names)
-            self._set_meta("stale", 1)
+            self._set_meta("round", None)
 
     def forget_table(self, pred):
         """Undo use_table: the predicate is no longer read from there."""
@@ -337,7 +383,7 @@ class Database:
             if pred not in self._sources.all():
                 raise DatalogError("%s is not read from a table" % pred)
             self._sources.remove(pred)
-            self._set_meta("stale", 1)
+            self._set_meta("round", None)
 
     # -- evaluation ---------------------------------------------------------
 
@@ -348,7 +394,8 @@ class Database:
         if self._meta("rules") != self._text:
             raise DatalogError("another connection changed the rules: open "
                                "the database again")
-        return (not self._meta("stale")
+        return (self._meta("round") is not None
+                and not self._meta("changed") and not self._meta("stale")
                 and self._meta("schema") == self._schema_version()
                 and self._sources.all_watched())
 
@@ -356,143 +403,82 @@ class Database:
         return self._exec("PRAGMA schema_version").fetchone()[0]
 
     def refresh(self):
-        """Evaluate again if anything has changed, as any question does."""
+        """Bring the answers up to date, as any question does."""
         with self._current():
             pass
 
     def _refresh(self):
+        began = self._meta("round")
+        if began is None:
+            self._evaluate()
+            if self._meta("enforce"):   # nothing to compare with
+                self._first = {}
+                self._saw(Evaluator(
+                    self.connection, self.program).counterexamples(), True)
+            return
+        relations = self._relations()
+        for pred in relations:
+            self._exec("UPDATE %s SET stamp = ? WHERE %s" % (
+                table_of(pred), IS_ADDED), (began + 1,))
+        sources = self._sources.all()
+        if self._meta("stale") or not self._sources.all_watched() \
+                or self._meta("schema") != self._schema_version():
+            self._sources.compare(began + 1, GONE, self.program.facts)
+        repair = Repair(self.connection, self.program, relations, began)
+        repair.run()
+        if repair.new or repair.gone:
+            self.evaluation = repair
+            self._set_meta("repaired", 1)
+        if self._meta("enforce"):
+            self._saw(repair.broken(), True)
+            self._saw(repair.broken(gain=False), False)
+        self._done(repair.finish(sources))
+
+    def _saw(self, broken, came):
+        """Note counterexamples that came, or went.  Only the first time
+        counts: one that went was there when the transaction began, and is
+        not its doing even if it comes again.  (That holds for a change
+        undone since, too: it says what there was before it.)"""
+        for c, found in broken:
+            for s in found:
+                self._first.setdefault((c, tuple(sorted(s.items()))),
+                                       (s, came))
+
+    def _evaluate(self):
+        """Everything again, from the stated facts."""
         for pred, arity in self._arity().items():
             self._relation(pred, arity)
             self._exec("DELETE FROM %s WHERE stamp <> 0" % table_of(pred))
+            self._exec("UPDATE %s SET stamp = 0 WHERE %s" % (
+                table_of(pred), IS_ADDED))
         insert_program_facts(self.connection, self.program, LOADED)
         self._sources.copy(LOADED)
         self.evaluation = Evaluator(self.connection, self.program).run()
+        self._set_meta("repaired", 0)
+        self._done(self.evaluation.now)
+
+    def _done(self, last):
+        self._set_meta("round", last)
+        self._set_meta("changed", 0)
         self._set_meta("stale", 0)
         self._set_meta("schema", self._schema_version())
 
-    # -- questions ----------------------------------------------------------
+    # -- constraints --------------------------------------------------------
 
-    def _atom(self, goal):
-        atom = parse_goal(goal) if isinstance(goal, str) else goal
-        check_query_atom(atom, self._arity())
-        return atom
+    @property
+    def enforced(self):
+        """Is a change that breaks a constraint refused?"""
+        return bool(self._meta("enforce"))
 
-    def answers(self, goal):
-        """The set of facts (tuples) matching a goal."""
-        with self._current():
-            return self._answers(self._atom(goal))
-
-    def relation(self, pred):
-        """Every fact of a predicate, as a set of tuples."""
-        with self._current():
-            return self._answers(Atom(pred, tuple(
-                Var("X%d" % i) for i in range(self._arity().get(pred, 0)))))
-
-    def _answers(self, atom):
-        if atom.pred not in self._relations() or not all(
-                storable(a.value) for a in atom.args
-                if isinstance(a, Const)):
-            return set()
-        lit = Params()
-        p = plan(Rule(Atom("answer", atom.args), (Literal(atom),)))
-        n = len(atom.args)
-        return {row[:n] for row in self._exec(p.select(lit), lit)}
-
-    def query(self, goal):
-        """The answers to a goal, one dict per answer, sorted:
-
-            db.query("exposed(S, C)")  -> [{"S": "app", "C": ...}, ...]"""
-        with self._current():
-            atom = self._atom(goal)
-            names = list(dict.fromkeys(
-                a.name for a in atom.args
-                if isinstance(a, Var) and not a.anonymous))
-            rows = {tuple(s[n] for n in names) for s in (
-                match(atom.args, tup, {}) for tup in self._answers(atom))}
-        return [dict(zip(names, row)) for row in sorted(rows, key=sort_key)]
-
-    def violations(self):
-        """The integrity constraints that fail, with counterexamples, as
-        Engine.violations gives them."""
-        return violations(self._counterexamples())
-
-    def _counterexamples(self):
-        with self._current():
-            return Evaluator(self.connection, self.program).counterexamples()
-
-    def warnings(self):
-        """What is legal but probably not meant: lint's warnings, and
-        rows of your tables left out for a NULL."""
-        with self._current():
-            clauses = parse(self.rules)
-            # a predicate with facts in the database is defined there
-            clauses += [Rule(Atom(p, (Const(0),) * n), ()) for p, n in
-                        self._relations().items() if p in self._sources.all()
-                        or self._exec("SELECT 1 FROM %s LIMIT 1"
-                                      % table_of(p)).fetchone()]
-            out = lint(clauses)
-            for pred, table, names, n in self._sources.left_out():
-                out.append(
-                    "warning: %d row%s of %s left out of %s/%d: NULL in %s"
-                    % (n, "" if n == 1 else "s", table, pred, len(names),
-                       " or ".join(names)))
-            return out
-
-    # -- why ----------------------------------------------------------------
-
-    def proof(self, goal):
-        """Why a fact holds, as datalog.proof gives it: a list of Steps,
-        empty if it does not hold."""
-        with self._current():
-            return self._proof(*self._fact(goal))
-
-    def explain(self, goal):
-        """Why a fact holds, or why not, as lines of text."""
-        with self._current():
-            pred, tup = self._fact(goal)
-            steps = self._proof(pred, tup)
-            if steps:
-                return render_proof(steps,
-                                    "absent from its completed stratum")
-            return whynot(snapshot(self.connection, self.program,
-                                   self._relations()), pred, tup)
-
-    def _fact(self, goal):
-        atom = self._atom(goal)
-        if not all(isinstance(a, Const) for a in atom.args):
-            raise DatalogError("explain takes one fact, without variables: "
-                               "%s" % atom)
-        return atom.pred, tuple(a.value for a in atom.args)
-
-    def _proof(self, pred, tup):
-        if self._stamp(pred, tup) is None:
-            return []
-        return walk_proof((pred, tup), lambda f: step(
-            self.connection, self.program, self._stamp(*f), *f))
-
-    # -- the SQL itself -----------------------------------------------------
-
-    def statements(self):
-        """The statements a refresh runs for the rules, to read."""
-        with self._current():       # which indexes depends on the sizes
-            return Evaluator(self.connection, self.program).statements()
-
-    def work(self):
-        """The rows each step of each rule's join went through (work.py)."""
-        with self._current():
-            return work(Evaluator(self.connection, self.program))
-
-    def sql(self, pred):
-        """One query, for this file, that gives every fact of a predicate
-        from the tables as they are when it runs, for CREATE VIEW.  Refused
-        for rules that read their own recursion twice (see view.py)."""
+    def enforce(self, on=True):
+        """From now on refuse, with Refused, a transaction that breaks a
+        constraint.  The file remembers, so it holds for every program
+        that changes facts or rules through a Database.  Refused itself
+        if a constraint is broken already."""
+        self.refresh()      # worth keeping, even if we go on to refuse
         with self.transaction():
-            arity, sources = self._arity(), self._sources.all()
-            if pred not in arity:
-                raise DatalogError("nothing defines %s" % pred)
-            for p in arity:         # a query needs its tables to exist
-                self._relation(p, arity[p])
-        return single_query(self.program, pred, arity, lambda p: [
-            source_sql(*sources[p]) if p in sources else
-            "SELECT %s FROM main.%s WHERE stamp = 0" % (
-                ", ".join(columns(arity[p])), table_of(p))])
+            if on and not self.enforced:
+                broken = self._counterexamples()
+                if broken:
+                    raise Refused(broken)
+            self._set_meta("enforce", int(on))

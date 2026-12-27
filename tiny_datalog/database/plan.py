@@ -134,6 +134,16 @@ class Val:
 
 
 @dataclass(frozen=True)
+class Outer:
+    """A column of the row an enclosing statement is looking at."""
+    table: str
+    column: str
+
+    def sql(self, _lit):
+        return "%s.%s" % (self.table, self.column)
+
+
+@dataclass(frozen=True)
 class Read:
     """One positive body literal.  `part` says which facts of `pred` it
     may see: "all" of a finished relation; or, while the relation is
@@ -156,6 +166,7 @@ class Plan:
     compare: list = field(default_factory=list)    # [(op, term, term)]
     absent: list = field(default_factory=list)     # [(pred, [term])]
     binding: dict = field(default_factory=dict)    # variable -> Col
+    ordered: bool = False       # join in the order of `reads`, no other
 
     def term(self, arg):
         """A rule argument as a Col or a Val."""
@@ -172,30 +183,34 @@ class Plan:
 
     # the `+` stops SQLite using the stamp index for a condition that
     # nearly every row meets
-    STAMPS = {"delta": "%s.stamp = :now - 1", "before": "+%s.stamp < :now",
-              "old": "+%s.stamp < :now - 1"}
+    STAMPS = {"delta": "{0}.stamp = :now - 1", "before": "+{0}.stamp < :now",
+              "old": "+{0}.stamp < :now - 1"}
 
     def source(self, lit, table=table_of, compared=None, absent=True,
-               stamps=STAMPS):
+               stamps=STAMPS, present=""):
         """The FROM and WHERE of the query.  `lit` writes a constant and
         `table` names a predicate's relation.  `compared` renders one
-        comparison; None leaves them out, with the negations."""
+        comparison; None leaves them out, with the negations.  `present`
+        is a further condition on a row n for it to count as a fact."""
         where = ["%s = %s" % (a.sql(lit), b.sql(lit)) for a, b in self.joins]
-        where += [stamps[r.part] % r.alias for r in self.reads
+        where += [stamps[r.part].format(r.alias) for r in self.reads
                   if r.part in stamps]
         if compared:
             where += [compared(op, a.sql(lit), b.sql(lit))
                       for op, a, b in self.compare]
         if absent:
             where += [
-                "NOT EXISTS (SELECT 1 FROM %s AS n WHERE %s)" % (
+                "NOT EXISTS (SELECT 1 FROM %s AS n WHERE %s%s)" % (
                     table(pred), " AND ".join(
                         "n.%s = %s" % (c, t.sql(lit)) for c, t in
-                        zip(columns(len(terms)), terms or [Val(0)])))
+                        zip(columns(len(terms)), terms or [Val(0)])),
+                    present)
                 for pred, terms in self.absent]
         text = ""
         if self.reads:
-            text += "\nFROM " + ", ".join(
+            # to SQLite, CROSS JOIN means a join it may not reorder
+            text += "\nFROM " + (
+                " CROSS JOIN " if self.ordered else ", ").join(
                 "%s AS %s" % (table(r.pred), r.alias) for r in self.reads)
         if where:
             text += "\nWHERE " + "\n  AND ".join(where)
@@ -231,8 +246,9 @@ class Plan:
         a, b = left.sql(lit), right.sql(lit)
         early = Plan(self.rule, self.reads, self.joins, self.compare[:k])
         test = "(typeof(%s) = 'text') <> (typeof(%s) = 'text')" % (a, b)
-        source = early.source(lit, compared="{1} {0} {2}".format,
-                              absent=False, **how)
+        early.ordered = self.ordered
+        source = early.source(lit, **{
+            **how, "compared": "{1} {0} {2}".format, "absent": False})
         return "SELECT %s, %s%s%s %s LIMIT 1" % (
             a, b, source, "\n  AND" if "\nWHERE" in source else "\nWHERE",
             test)
@@ -247,7 +263,15 @@ class Plan:
         `sizes` counts the facts of the relations whose size is known.
         SQLite chooses its own order; this only decides which indexes it
         finds waiting."""
-        pinned = {a for a, b in self.joins if isinstance(b, Val)}
+        return [(r.pred, tuple(at)) for r, at in self.walk(sizes)
+                if r.part != "delta" and at]
+
+    def walk(self, sizes, first=("delta",), fan=None):
+        """The reads in that order, each with the argument positions known
+        when it is reached.  `first` names the parts to start from.  If
+        `fan(read, positions)` can say how many facts to expect there,
+        the fewest go first instead."""
+        pinned = {a for a, b in self.joins if isinstance(b, (Val, Outer))}
         same = {}                       # Col -> the Cols equal to it
         for a, b in self.joins:
             if isinstance(b, Col):
@@ -264,13 +288,20 @@ class Plan:
                     or same.get(Col(r.alias, i), set()) & done]
         while left:
             r = max(left, key=lambda r: (
-                r.part == "delta", len(known(r)),
-                -sizes.get(r.pred, math.inf)))
+                r.part in first, -fan(r, known(r)) if fan else 0,
+                len(known(r)), -sizes.get(r.pred, math.inf)))
             left.remove(r)
-            if r.part != "delta" and known(r):
-                out.append((r.pred, tuple(known(r))))
+            out.append((r, known(r)))
             done |= {Col(r.alias, i) for i in range(r.arity)}
         return out
+
+
+def peers(program, rule):
+    """The predicates computed in the same stratum as a rule's head, the
+    ones whose facts may rest on each other."""
+    level = program.strata[rule.head.pred]
+    return {r.head.pred for r in program.rules
+            if program.strata[r.head.pred] == level}
 
 
 def plan(rule, growing=(), delta=None):

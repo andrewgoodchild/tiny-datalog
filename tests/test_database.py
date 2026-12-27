@@ -662,7 +662,7 @@ class DatabaseCommandTests(DatabaseCase):
         r = run_cli("database.py", "--db", path, "-t",
                     "-u", "accepted(storefront, adv_7).", "-q", "clear(S)")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("round 6: no new facts", r.stdout)
+        self.assertIn("stratum 2 (clear, open_issues): 1 gone", r.stdout)
         self.assertIn("clear(status).", r.stdout)
         r = run_cli("database.py", "--db", path, "-t",
                     "-e", "exposed(storefront, adv_7)")
@@ -686,11 +686,12 @@ class DatabaseCommandTests(DatabaseCase):
         self.assertEqual(db.relation("unchecked"), {("csv",)})
         self.assertEqual(db.relation("uncertain"), {("dashboard",)})
         self.assertEqual(db.relation("unlisted"), {("status",)})
-        # 6: any update of a mapped table evaluates again
+        # 6: an update no rule can see is noticed, and costs a look
         before = db.evaluation
         db.connection.execute("UPDATE dependencies SET added_by = 'mei'")
+        self.assertFalse(db._is_fresh())
         self.assertEqual(db.relation("unchecked"), {("csv",)})
-        self.assertIsNot(db.evaluation, before)
+        self.assertIs(db.evaluation, before)
 
     def test_mistakes(self):
         path = self.file()

@@ -443,6 +443,28 @@ be defended.
 - SQLite, *ANALYZE* (sqlite.org/lang_analyze.html) and *The SQLite Query
   Optimizer Overview* (sqlite.org/optoverview.html).
 
+## Lesson 30 — keeping it right
+
+- A. Gupta, I. S. Mumick and V. S. Subrahmanian, and B. Motik and
+  colleagues, cited under lesson 10 — DRed, which also covers stratified
+  negation, and Backward/Forward.
+- D. Zhao, P. Subotić, M. Raghothaman and B. Scholz, *Towards Elastic
+  Incrementalization for Datalog*, PPDP 2021 — each fact keeps its first
+  round and its number of proofs in that round, the stored form of this
+  lesson's test; and starting again when an update takes too long.
+- P. Hu, B. Motik and I. Horrocks, *Optimised Maintenance of Datalog
+  Materialisations*, AAAI 2018 (arXiv 1711.03987) — what the question
+  "does anything still derive this?" costs, and counting to avoid it.
+- J.-M. Nicolas, *Logic for Improving Integrity Checking in Relational
+  Data Bases*, Acta Informatica 18, 1982 — check the change, not the
+  database.
+- J. W. Lloyd, E. A. Sonenberg and R. W. Topor, *Integrity Constraint
+  Checking in Stratified Databases*, J. Logic Programming 4(4), 1987 —
+  the same for derived predicates with negation.
+- SQLite, *REPLACE* in *The ON CONFLICT Clause*
+  (sqlite.org/lang_conflict.html) — when a replaced row fires no delete
+  trigger.
+
 ## Proofs in Lean
 
 The "Proving it" paragraphs link to [proofs/](../proofs/README.md). Work

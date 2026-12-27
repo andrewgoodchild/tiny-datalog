@@ -164,7 +164,15 @@ stratifications give the same answers
 carries the weight is [`lower`](../proofs/Proofs/Negation.lean): a fact
 depends only on `not`s about *strictly* lower strata. Change "strictly
 lower" to "no higher" and Lean rejects the proof at that step, as it
-should, since `p :- not p.` would then count as stratified.
+should, since `p :- not p.` would then count as stratified. The other
+thing to settle is that `not` cannot make a program run for ever. It
+cannot, and neither can a comparison or an aggregate (lesson 13)
+([`stratified_terminates`](../proofs/Proofs/Strata.lean)). All three are
+answered from finished strata. So a `not` or a comparison only ever turns
+a rule away, and lesson 2's argument goes through for what is left. An
+aggregate may make a new value, a sum for one, but makes one for each
+group, so every stratum starts from a finite list of facts and hands on
+another.
 
 ## Exercises
 

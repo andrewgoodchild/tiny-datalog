@@ -98,7 +98,8 @@ Still open:
 
 - **Incremental maintenance under negation and aggregation**
   (`incremental.py`, [lesson 10](lessons/10-incremental.md)). It needs
-  bookkeeping for each stratum. Such programs are refused today.
+  bookkeeping for each stratum. Such programs are refused today, except
+  in a stored database, where `database/repair.py` does it (lesson 30).
 - **Semirings and negation** (`semiring.py`, [lesson 8](lessons/08-semirings.md)).
   It is unclear what `not p` means when p carries a cost or a witness
   set. Positive programs only.
@@ -142,15 +143,17 @@ Still missing:
 
 ## Datalog in a database
 
-From [lesson 28](lessons/28-datalog-in-a-database.md) and
-[lesson 29](lessons/29-making-it-fast.md). The first is the lesson that
-would follow them.
+From lessons [28](lessons/28-datalog-in-a-database.md),
+[29](lessons/29-making-it-fast.md) and [30](lessons/30-keeping-it-right.md).
 
-- **Keeping it right.** A violated constraint is reported, not refused:
-  `Database.transaction()` could check them before it commits. And a
-  change re-evaluates everything, where lesson 10's algorithms would
-  repair only what it touches. The stamps are there; the support
-  counting or delete-and-rederive in SQL is not.
+- **Knowing when to start again.** A repair is never abandoned, though
+  one that moves most of the answers costs a few times what evaluating
+  from nothing would. Soufflé gives an update a time limit.
+- **Repairing a change of rules.** A rule added or removed evaluates
+  everything, where it could be treated like a fact that came or went.
+- **Which rows of a table changed.** A mapped table is compared with its
+  copy from end to end. SQLite's session extension records changes, and
+  Python does not expose it.
 - **Planning inside the recursion.** A rule gets one join order, chosen
   before the first round, though round 2 and round 200 may want
   different ones. RecStep plans again every round; FlowLog picks an

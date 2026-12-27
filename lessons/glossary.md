@@ -461,7 +461,8 @@ query next reads it. *(Lesson 15)*
 
 **Incremental view maintenance.** Updating derived relations after the
 input changes, rather than recomputing. Insertions resume semi-naive;
-deletions need **DRed**. *(Lesson 10)*
+deletions need **DRed**, or a test for **older support**.
+*(Lessons 10, 30)*
 
 **Inductive logic programming (ILP).** Learning rules from examples:
 given background facts, positive examples and negative examples, find
@@ -476,7 +477,9 @@ it. *(Lesson 25)*
 **Integrity constraint.** A rule with no head, `:- body.`, whose body
 must never hold. It derives nothing; after evaluation, every match is
 reported as a **counterexample**, and the CLI exits with status 3. A
-check on the data in hand, not a proof for all data. *(Lesson 17)*
+check on the data in hand, not a proof for all data. A stored database
+can *enforce* its constraints: a **transaction** that breaks one is
+undone. *(Lessons 17, 30)*
 
 **Intended interpretation.** The set of facts a program's author
 meant it to derive. A program is wrong exactly where its model differs
@@ -527,7 +530,7 @@ on which Knaster–Tarski performs. *(Lesson 2)*
 **Lean.** A programming language in which a statement is a type and a
 proof is a program of that type, so the compiler checks proofs. The
 "Proving it" paragraphs link to theorems written in it, in
-[proofs/](../proofs/README.md). *(Lessons 1–29)*
+[proofs/](../proofs/README.md). *(Lessons 1–30)*
 
 **Local scheduling.** In SLG resolution, running the newest table's
 work first and completing a group of tables as soon as its own work
@@ -585,6 +588,11 @@ carries the meaning (see **CWA**/**OWA**). *(Lesson 4)*
 **Occurs check.** Refusing to unify `X` with a term containing `X`,
 which would build an infinite term. `prolog.py` performs it; real
 Prolog usually skips it for speed. *(Lesson 11)*
+
+**Older support.** A proof of a fact from facts with smaller **stamps**.
+A fact that has some after a deletion can stay; one that has none is
+taken out, and comes back only if it can be proved again. It cannot be
+circular, where plain support can. *(Lesson 30)*
 
 **Open-world assumption (OWA).** Absence means unknown: unstated facts
 are neither true nor false. Description logics assume it; consequently
@@ -732,7 +740,7 @@ models** and refusing those with an **unfounded set**. *(Lesson 5)*
 
 **Stamp.** The round a fact arrived in, stored with it. Reading one
 round's stamp gives the **delta**; reading smaller ones gives a proof
-that cannot be circular. *(Lessons 2, 28)*
+that cannot be circular. *(Lessons 2, 28, 30)*
 
 **Stratification.** Partitioning predicates into **strata** so that
 nothing depends on its own negation (or aggregation), then evaluating
@@ -897,6 +905,11 @@ than by the size of any intermediate result. Joining all the relations
 at once, one variable at a time, achieves it (**Generic Join**,
 Leapfrog Triejoin); no single order of two-way joins does, on a cyclic
 query such as the triangle. *(Lessons 7, 29)*
+
+**Write skew.** Two transactions that each keep a constraint, given what
+they saw, and break it together, because neither saw the other. Possible
+where transactions read snapshots; not where writers take turns.
+*(Lesson 30)*
 
 **Z-set.** A collection where each fact carries a signed integer
 multiplicity: +1 is an insertion, −1 a deletion, and a change is data

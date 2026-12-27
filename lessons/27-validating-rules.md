@@ -503,7 +503,7 @@ check a program on the data they were written against. Whether the
 rules are right on data of a *different shape* is a question about
 the rules, and the only instrument for it so far is to read them:
 three lines of Datalog, one of which is plainly not what "ancestor"
-means. That is the argument the README opened with. A learned
+means. That is the argument the README makes. A learned
 artefact you can read is one you can refuse.
 
 ## The course, checked by its own lesson

@@ -26,9 +26,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # `tests` is the package, not this file: Python prefers a directory
 for path in sorted(glob.glob(os.path.join(HERE, "tests", "test_*.py"))):
     module = importlib.import_module("tests." + os.path.basename(path)[:-3])
-    globals().update((name, thing) for name, thing in vars(module).items()
-                     if isinstance(thing, type)
-                     and issubclass(thing, unittest.TestCase))
+    for name, thing in vars(module).items():
+        if isinstance(thing, type) and issubclass(thing, unittest.TestCase):
+            # two classes of one name, and one's tests would never run
+            if globals().setdefault(name, thing) is not thing:
+                sys.exit("two test classes are called %s: %s and %s" % (
+                    name, globals()[name].__module__, thing.__module__))
+del name, thing     # or the last class would be found twice
 
 
 def run_parallel(jobs, options, names):
