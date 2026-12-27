@@ -1,0 +1,27 @@
+% Lesson 29, exercise 4: every triangle, with no join of relations going
+% through more than N * sqrt(N) rows.  Try it on a hub graph:
+%
+%   python3 benchmarks/generate.py hub 1000 | grep '^edge' > hub.dl
+%   cat exercises/29-answers.dl >> hub.dl
+%   python3 database.py hub.dl --work
+
+leads_to(X, count(Y)) :- edge(X, Y).
+led_from(Y, count(X)) :- edge(X, Y).
+
+% For an edge X -> Y the third corner is among the places Y leads to and
+% among those that lead to X.  Go through whichever is fewer.
+go_on(X, Y) :- edge(X, Y), leads_to(Y, N), led_from(X, M), N <= M.
+go_back(X, Y) :- edge(X, Y), leads_to(Y, N), led_from(X, M), N > M.
+
+corner(X, Y, Z) :- go_on(X, Y), edge(Y, Z).
+corner(X, Y, Z) :- go_back(X, Y), edge(Z, X).
+
+triangle(X, Y, Z) :- corner(X, Y, Z), edge(Y, Z), edge(Z, X).
+
+% The graph of programs/triangles.dl, six spokes instead of sixty.
+edge(s1, s2). edge(hub, s1). edge(s1, hub).
+edge(s2, s3). edge(hub, s2). edge(s2, hub).
+edge(s3, s4). edge(hub, s3). edge(s3, hub).
+edge(s4, s5). edge(hub, s4). edge(s4, hub).
+edge(s5, s6). edge(hub, s5). edge(s5, hub).
+edge(s6, s1). edge(hub, s6). edge(s6, hub).

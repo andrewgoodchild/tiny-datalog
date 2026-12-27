@@ -2,16 +2,18 @@
 
     pip install datalog-conformance        # Python 3.11+; not a dependency
     python3 conformance/run.py
+    python3 conformance/run.py --shard 1/4      # a quarter of the cases
 
 Each core case is checked twice over: once through datalog-conformance's own runner,
 which compares our semi-naive answers with what Souffle / Nemo / Crepe
 produced, and then the same program through every other engine in
 tiny_datalog.engines.ENGINES that handles it (naive evaluation, magic
-sets, tabling, SLG, SQL), each of which must give the same answer.  An
+sets, tabling, SLG, SQL, Generic Join), each of which must give the same
+answer.  An
 external corpus that agrees with one engine is a conformance test; one
-that must also agree across six is a differential test as well.  The
-programs with 10^5 facts are the exception: only the SQL engine runs
-them.
+that must also agree across seven is a differential test as well.  The
+programs with 10^5 facts are the exception: only the two engines with
+indexes, SQL and Generic Join, run them.
 
 Each defeasible theory goes through tiny_datalog.defeasible, under
 every policy the case names, and its conclusions must also satisfy the
@@ -21,6 +23,7 @@ proof theory: +Δ within +∂, −∂ within −Δ, and no literal both + and �
 A case that fails and is not skipped below fails the run.
 """
 
+import argparse
 import os
 import sys
 import time
@@ -40,8 +43,8 @@ from tiny_datalog.engines import ENGINES  # noqa: E402
 
 ARITHMETIC = ("arithmetic is the course's deliberate omission "
               "(lessons/14-arithmetic.md)")
-NESTED_LOOP = ("10^5 facts in a defeasible theory: only the SQL engine "
-               "has indexes, and it does not run those")
+NESTED_LOOP = ("10^5 facts in a defeasible theory: the engines with indexes "
+               "do not run those")
 
 # case name -> why this engine does not run it.  Keep it short: every
 # entry is a capability the course chose not to have, never a bug.
@@ -50,7 +53,8 @@ SKIP = {
     "souffle_plus_A": ARITHMETIC,
     "crepe_unbound_variable": ARITHMETIC + "; it uses n - 1 and x + y",
 }
-# 10^5 facts: hours of nested loops for five engines, seconds for SQLite
+# 10^5 facts: hours of nested loops for five engines, seconds for the two
+# with indexes
 LARGE_FILES = ("souffle_example_lubm", "souffle_example_hmmer")
 
 DELP = ("checked against DePYsible, i.e. DeLP: it ranks arguments by "
@@ -131,9 +135,29 @@ def cross_check(evaluator, case):
     return problems
 
 
-def main():
+def shard(cases, k, n):
+    """The k-th of n parts of the corpus, k from 1.  The large programs
+    stay in one part, where each is evaluated once for all its cases."""
+    small = [c for c in cases if c[0].stem not in LARGE_FILES]
+    large = [c for c in cases if c[0].stem in LARGE_FILES]
+    return small[k - 1::n] + (large if k == n else [])
+
+
+def shard_spec(text):
+    k, _, n = text.partition("/")
+    if not (k.isdigit() and n.isdigit() and 1 <= int(k) <= int(n)):
+        raise argparse.ArgumentTypeError("write it as 1/4, not %r" % text)
+    return int(k), int(n)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description="Run the datalog-conformance corpus.")
+    ap.add_argument("--shard", type=shard_spec, default=(1, 1),
+                    metavar="K/N", help="run only the K-th of N parts")
+    args = ap.parse_args(argv)
     passed, skipped, failed = 0, [], []
-    for path, case in discover_yaml_tests():
+    for path, case in shard(list(discover_yaml_tests()), *args.shard):
         if case.program is None:            # a defeasible theory
             reason = theory_skip(path, case)
         else:
@@ -146,7 +170,7 @@ def main():
             check = theory_invariants
         elif path.stem in LARGE_FILES:
             evaluator = LargeProgramEvaluator(project_negations=True)
-            check = lambda c: []        # no other engine to ask
+            check = lambda c: []        # it has compared the two
         else:
             # read a singleton variable under `not` the way the source
             # engine did (adapter.py's docstring); otherwise, natively

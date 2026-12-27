@@ -36,7 +36,7 @@ import sqlite3
 from contextlib import contextmanager
 
 from tiny_datalog.core import (
-    Atom, Const, DatalogError, Literal, Rule, Var, _PREDICATE,
+    Atom, Const, DatalogError, Literal, Rule, Var,
     check_query_atom, format_fact, lint, match, parse, parse_goal,
     python_facts, sort_key, validate)
 from tiny_datalog.datalog import (
@@ -50,6 +50,7 @@ from tiny_datalog.database.plan import (
 from tiny_datalog.database.sources import Sources, source_sql
 from tiny_datalog.database.view import single_query
 from tiny_datalog.database.why import snapshot, step
+from tiny_datalog.database.work import work
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS datalog_meta (key TEXT PRIMARY KEY, value);
@@ -315,14 +316,8 @@ class Database:
     def use_table(self, pred, table, names):
         """Read a predicate's facts from columns of an existing table (or
         view), one fact per distinct row without a NULL (sources.py)."""
-        names = list(names)
-        if not _PREDICATE.match(pred) or pred == "not":
-            raise DatalogError("%r cannot name a predicate" % (pred,))
-        if not names:
-            raise DatalogError("%s needs at least one column of %s"
-                               % (pred, table))
         with self.transaction():
-            table, names = self._sources.find(table, names)
+            table, names = self._sources.find(pred, table, list(names))
             arity = self._arity().get(pred, len(names))
             if arity != len(names):
                 raise DatalogError(
@@ -479,22 +474,25 @@ class Database:
 
     def statements(self):
         """The statements a refresh runs for the rules, to read."""
-        return Evaluator(self.connection, self.program).statements()
+        with self._current():       # which indexes depends on the sizes
+            return Evaluator(self.connection, self.program).statements()
+
+    def work(self):
+        """The rows each step of each rule's join went through (work.py)."""
+        with self._current():
+            return work(Evaluator(self.connection, self.program))
 
     def sql(self, pred):
         """One query, for this file, that gives every fact of a predicate
-        from the tables as they are when it runs: no refresh, and no
-        Datalog, needed.  Keep it with CREATE VIEW.  Refused for rules
-        that read their own recursion twice (see view.py)."""
+        from the tables as they are when it runs, for CREATE VIEW.  Refused
+        for rules that read their own recursion twice (see view.py)."""
         with self.transaction():
             arity, sources = self._arity(), self._sources.all()
             if pred not in arity:
                 raise DatalogError("nothing defines %s" % pred)
             for p in arity:         # a query needs its tables to exist
                 self._relation(p, arity[p])
-
-        def stored(p):
-            return [source_sql(*sources[p]) if p in sources else
-                    "SELECT %s FROM main.%s WHERE stamp = 0" % (
-                        ", ".join(columns(arity[p])), table_of(p))]
-        return single_query(self.program, pred, arity, stored)
+        return single_query(self.program, pred, arity, lambda p: [
+            source_sql(*sources[p]) if p in sources else
+            "SELECT %s FROM main.%s WHERE stamp = 0" % (
+                ", ".join(columns(arity[p])), table_of(p))])

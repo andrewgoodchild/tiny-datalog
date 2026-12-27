@@ -11,9 +11,9 @@ The package is built in three tiers:
 * the **engines**: interchangeable evaluation strategies that give the
   same answers to the same stratified program — semi-naive and naive
   bottom-up (datalog.py, the base engine), magic sets (magic.py),
-  tabling (tabling.py), SLG resolution (slg.py, also an extension) and
-  SQL run by SQLite (database/evaluate.py).  engines.py names them and
-  states their shared interface.
+  tabling (tabling.py), SLG resolution (slg.py, also an extension), SQL
+  run by SQLite (database/evaluate.py) and Generic Join
+  (genericjoin.py).  engines.py names them and states their interface.
 * the **extensions**: modules that ask a *different* question of a
   program, and so give different answers on purpose — stable and
   well-founded models (semantics.py), semiring weights (semiring.py),

@@ -139,7 +139,7 @@ a filter. (The `+` in the first query is a note to SQLite not to
 bother with that index there, where it would match nearly every row.)
 
 The loop is `datalog.py`'s, round for round, so it can be registered
-as one more engine, the sixth, and held to the other five's answers:
+as one more engine, the sixth, and held to the others' answers:
 
 ```
 $ python3 datalog.py --engine sql --trace programs/even-odd.dl
@@ -268,7 +268,7 @@ silently skipped a package nobody had looked at would be a poor one.
 So `database.py` does not join your tables. It copies the columns you
 named into tables of its own, whose columns have no declared type and
 the plain collation, and joins those. The copy is the price of the
-answers being the same as the other five engines', and it is why this
+answers being the same as the other engines', and it is why this
 section exists: every mistake above returns a plausible answer.
 
 A fourth difference is a refusal. SQLite will order anything against
@@ -394,26 +394,26 @@ Python 3.10 and SQLite 3.35:
 | Program | Facts at the end | `seminaive` | `sql` |
 |---|---|---|---|
 | `family.dl` | 18 | 0.0001 | 0.0004 |
-| `path` over a chain of 150 | 11,324 | 0.61 | 0.034 |
-| `supply-chain.dl` | 8,766 | 1.02 | 0.020 |
-| `path` over a chain of 400 | 80,199 | 12.9 | 0.26 |
-| triangles in 3,000 random edges | 3,963 | 32.2 | 0.015 |
+| `path` over a chain of 150 | 11,324 | 0.36 | 0.017 |
+| `supply-chain.dl` | 8,766 | 0.53 | 0.018 |
+| `path` over a chain of 400 | 80,199 | 6.7 | 0.14 |
+| triangles in 3,000 random edges | 3,979 | 20.0 | 0.011 |
 
 Try it: `--engine sql` works on any program in the course.
 
 Two different things are being measured. SQLite's joins are compiled
 code, and its joins are *indexed*. Taking the index lookups away (by
 hiding every joined column behind a `+`) separates them: the supply
-chain then takes 0.07 seconds, and the triangles 2.2. So compiled code
-is worth a factor of 10 to 15 throughout, and the index is worth 4 on
+chain then takes 0.07 seconds, and the triangles 1.6. So compiled code
+is worth a factor of 7 to 13, and the index is worth 4 on
 one program and 150 on another. The first factor is a constant. The
 second grows with the data, and it is the one to understand: a nested
 loop looks at every edge to find the few that continue a path.
 
 The external check moved too. `conformance/` had to leave out Soufflé's
 two large examples, at 52,000 and 103,000 input facts, as hours of
-nested loops. Through SQLite, the larger takes about half a second and
-the smaller 38 seconds, and both give the answers Soufflé gives.
+nested loops. Through SQLite, the larger takes about a second and the
+smaller 21 seconds, and both give the answers Soufflé gives.
 
 Nothing here competes with a real Datalog engine, and SQLite is not
 the database to try it with. For analytical engines the published
@@ -462,15 +462,14 @@ everywhere in this course, and the change that caused it stands. A
 database would refuse the commit. The Python example above shows how
 to do so by hand.
 
-**It does not choose the join order.** SQLite does, from the indexes
-it finds, and `lookups()` in `plan.py` decides which it finds by a
-simple rule. That is usually enough. When it is not, the difference is
-hours: the FlowLog paper tried 91 join orders on Soufflé, and 23 of
-them ran out of time.
+**It leaves the join order to SQLite,** which picks one from the
+indexes and statistics it is given. When the order is wrong the
+difference is hours: the FlowLog paper tried 91 join orders on Soufflé,
+and 23 of them ran out of time. What to give it is the next lesson.
 
 **It joins two tables at a time.** For the triangle query that is
-known to be the wrong shape. Worst-case optimal joins, which take one
-*variable* at a time, are better by more than a constant.
+known to be the wrong shape, by more than a constant. The next lesson
+has the right one.
 
 **A view is stricter than the loop.** A view cannot raise Datalog's
 error for `5 < 'a'`, so the generated one provokes SQLite's own, and
@@ -507,4 +506,5 @@ the course. A larger one is refused, never rounded.
    trigger `AFTER UPDATE OF package, needs`. What else would you have
    to be sure of before using it?
 
-Back to [the index](getting-started.md).
+Next: [Making it fast](29-making-it-fast.md) — what a join costs, and
+what can be done about it.

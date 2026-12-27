@@ -877,7 +877,8 @@ called and add no steps.)
 
 That closes the evaluation arc: five strategies, one semantics
 ([lesson 28](28-datalog-in-a-database.md) hands the joins to a database
-and makes it six), and
+and makes it six, [lesson 29](29-making-it-fast.md) joins a variable at
+a time and makes it seven), and
 every pair of them checkable against each other by the conformance
 suite in `tests/`. The remaining lessons step outside evaluation —
 [16](16-containment.md) asks what a query means on *every* database,

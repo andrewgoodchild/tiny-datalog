@@ -1,0 +1,9 @@
+% A product recall (lesson 29).  Tell every customer who visited a shop
+% that sold a recalled product.  The tables are in recall.sql:
+%
+%   python3 database.py programs/recall.dl --load programs/recall.sql \
+%       --table 'visited=visits(customer, shop)' \
+%       --table 'sold=stock(shop, product)' \
+%       --table 'recalled=recalls(product, reason)' -q 'notify(C, R)'
+
+notify(C, Reason) :- visited(C, Shop), sold(Shop, P), recalled(P, Reason).
